@@ -54,7 +54,10 @@ forrásanyag; az évszámos tételek lejjebb következnek.
 
 - **BraiLab Basic** (1985). MEA8000-rel kiegészített HomeLab számítógép; a BASIC-je, az assemblere és
   a monitora is beszél [7]. Arató 1987-es cikke szerint a beszédet „a Homelab 3 személyi
-  számítógépbe” építették be [38]; a MAME az általa emulált gépet „Brailab 4”-nek hívja [6]. Készült
+  számítógépbe” építették be [38]; a MAME az általa emulált gépet „Brailab 4”-nek hívja [6]; egy
+  német otthoniszámítógép-múzeum oldala pedig 1985-ös „Homelab-4 Brailab”-ot tart számon, mint a
+  Homelab-4 különleges kiadását, egy olyan gép fényképével, amelynek a házán HOMELAB-4 felirat áll
+  [43]. Készült
   belőle egy soros vonalas, sorozatban nem gyártott változat is: ez volt az első magyar olvasógép
   beszélő fele [7].
 - **BraiLab Plus** (1987). CP/M-es gép Z80-nal és MEA8000-rel, már munkára szánva [7].
@@ -496,7 +499,8 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
   együtt „több mint 1000” embert szolgál [37], 2013-ban pedig a szövetségnek még 78 eladatlan
   darabja van [39].
 - **Melyik HomeLab volt az első BraiLab.** Arató 1987-es cikke szerint a Homelab 3 [38]; a MAME
-  meghajtója „Brailab 4”-nek hívja a gépét [6].
+  meghajtója „Brailab 4”-nek hívja a gépét [6]; egy múzeumi oldal a Homelab-4 különleges
+  kiadásának nevezi, 1985-re teszi, és 4 MHz-es Z80-at és 64 kilobájt RAM-ot ad meg hozzá [43].
 - **A BraiLab CD: mikor, és mennyi.** Nyomtatásban kétszer találtuk: a 2000-es előadásban,
   amelyből annyi látszik, hogy azon a tavaszon már létezett [37], és a szövetség 2002-es
   árukatalógusában, amelyről szólva egy cikk még mindig a következő lépcsőnek nevezi [42]. Hogy mikor készült az első, hány darab
@@ -671,3 +675,7 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
     Könyvtár. <https://epa.oszk.hu/00300/00365/00011/pdf/KLL_EPA00365_2002-10_026-028.pdf>;
     archivált példány:
     <https://web.archive.org/web/20261128172654/https://epa.oszk.hu/00300/00365/00011/pdf/KLL_EPA00365_2002-10_026-028.pdf>
+43. „Homelab-4 Brailab”, HCM, a HomeComputer.de otthoniszámítógép-múzeuma, S. Walgenbach
+    fényképével. <http://www.homecomputer.de/pages/f_info.html?Homelab-4_Brailab.html>; a szócikk
+    szövege 2021-ben archiválva:
+    <http://web.archive.org/web/20210401181107/http://www.homecomputer.de/pages/MachineInfo/Homelab-4_Brailab.html>

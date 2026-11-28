@@ -52,7 +52,9 @@ dated entries follow below.
 
 - **BraiLab Basic** (1985). A HomeLab home computer with a MEA8000 added; its BASIC, assembler and
   monitor all speak [7]. Arató's article of 1987 says the speech went into "the Homelab 3 personal
-  computer" (our translation) [38]; MAME calls the machine it emulates "Brailab 4" [6]. One variant
+  computer" (our translation) [38]; MAME calls the machine it emulates "Brailab 4" [6]; and a German
+  home-computer museum site lists a "Homelab-4 Brailab" of 1985, "a special edition of the Homelab-4",
+  with a photograph of a machine whose case reads HOMELAB-4 [43]. One variant
   with a serial line was built and never made in series: it was the speaking half of the first
   Hungarian reading machine [7].
 - **BraiLab Plus** (1987). A CP/M machine with a Z80 and a MEA8000, built for work [7].
@@ -477,7 +479,8 @@ and its place on this page is not a plan to include it.
   60 Plus machines and 70 PC adapters by 1992 [7]. In 2000 the PC and CD adapters together serve
   "more than 1000" people [37], and in 2013 the federation still has 78 unsold [39].
 - **Which HomeLab the first BraiLab was.** Arató's 1987 article says the Homelab 3 [38]; MAME's
-  driver calls its machine "Brailab 4" [6].
+  driver calls its machine "Brailab 4" [6]; a museum site calls it a special edition of the
+  Homelab-4, dates it 1985, and gives it a Z80 at 4 MHz and 64 KB of RAM [43].
 - **BraiLab CD: when, and how many.** We have found it in print twice: in the paper of 2000, which
   shows that it existed by that spring [37], and in the federation's catalogue of 2002, where an
   article still calls it the next step [42]. When it was first made, how many there were, and
@@ -647,3 +650,7 @@ and its place on this page is not a plan to include it.
     Library. <https://epa.oszk.hu/00300/00365/00011/pdf/KLL_EPA00365_2002-10_026-028.pdf>; an
     archived copy:
     <https://web.archive.org/web/20261128172654/https://epa.oszk.hu/00300/00365/00011/pdf/KLL_EPA00365_2002-10_026-028.pdf>
+43. "Homelab-4 Brailab", HCM, the home computer museum at HomeComputer.de, with a photograph by
+    S. Walgenbach. <http://www.homecomputer.de/pages/f_info.html?Homelab-4_Brailab.html>; the
+    entry's text, archived in 2021:
+    <http://web.archive.org/web/20210401181107/http://www.homecomputer.de/pages/MachineInfo/Homelab-4_Brailab.html>
