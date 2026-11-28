@@ -62,16 +62,20 @@ dated entries follow below.
   - one with a rechargeable battery: "a battery can also be built into the loudspeaker, and then
     the mains adapter works as a charger too" (our translation) [7]. In 2013 the federation's
     storeroom still counted the two apart, as "Brailab PC" and "akus" (with battery), at 26,000 and
-    33,100 forints [39];
+    33,100 forints [39]. Its catalogue of 2002 sells them at 29,410 and 32,710 forints, 2,000 less
+    for members [42];
   - "a regular Centronics version" (our translation) [7], of which we know nothing more.
 - **BraiLab CD** (by 2000). The BraiLab PC adapter's box with a TMS320C31 signal processor in it,
   running a Klatt formant synthesizer model. It was made because "by now even the PCF8200 has become
   harder and harder to get" (our translation), and is named for the hybrid talking book, which came
-  on CD [37].
+  on CD [37]. In the federation's catalogue of 2002 it costs 40,000 forints, and besides
+  synthesized speech it "handles wav files too" (our translation) [42].
 - **BraiLab BookReader** (2000). A closed, portable machine that plays hybrid talking books, with a
   braille keyboard; over a serial line it can also be the speaking device of a screen reader [37].
 - **A voice with no hardware.** The same paper: "An emulation was also made, which can talk with the
-  Windows screen readers that have appeared more recently" (our translation) [37].
+  Windows screen readers that have appeared more recently" (our translation) [37]. Two years on:
+  BraiLab's programs are for DOS, "but with a supplement they can be used from Windows too" (our
+  translation) [42].
 - **Not a BraiLab, but its voice.** PC Voice, a card for the PC by Szűcs László, which with Arató's
   permission took over his MEA8000 text-to-speech program "line by line" and uses his speech database
   unchanged [7].
@@ -359,6 +363,17 @@ dated entries follow below.
   [14g]. Its Internet Archive page, published at its author's request, adds that the PCF8200 had first
   been imitated on a TMS320 signal processor at the university, and that the software grew out of
   that [23].
+- **October 2002: BraiLab in the federation's catalogue** (later account). A librarians' monthly
+  visits the informatics group of the federation of the blind (MVGYOSZ). A BraiLab PC stands on a
+  desk between two small loudspeakers, "the third generation" after the BASIC and CP/M machines,
+  and the next step "can already be seen": the BraiLab CD. The article prints part of the
+  federation's catalogue: BraiLab CD, 40,000 forints; BraiLab PC, 29,410; BraiLab PC with a battery,
+  32,710; the PC adapters 2,000 less for members. The cheapest foreign voice, the Czech WinTalker
+  3.3, is 69,000, and a Windows screen reader costs about 150,000. Texts for the federation's
+  electronic library are still made to speak "with the DOS solutions, which are still the most
+  widespread" (our translation). The Multivox program has been in the catalogue since May, with a
+  hundred free licences through the federation. By the federation's figures about 44,000 blind
+  people live in Hungary, and some five per cent of them use a computer [42].
 
 ## 2013
 
@@ -453,11 +468,12 @@ and its place on this page is not a plan to include it.
   "more than 1000" people [37], and in 2013 the federation still has 78 unsold [39].
 - **Which HomeLab the first BraiLab was.** Arató's 1987 article says the Homelab 3 [38]; MAME's
   driver calls its machine "Brailab 4" [6].
-- **BraiLab CD: when, and how many.** We have found it in print only in the paper of 2000, which
-  shows that it existed by that spring [37]. When it was first made, how many there were, and
+- **BraiLab CD: when, and how many.** We have found it in print twice: in the paper of 2000, which
+  shows that it existed by that spring [37], and in the federation's catalogue of 2002, where an
+  article still calls it the next step [42]. When it was first made, how many there were, and
   whether it kept the voice of the PCF8200, we could not find.
-- **The battery version of the BraiLab PC.** Described as possible in 1992 [7] and counted apart in
-  2013 [39]. How many were made, and from when, we do not know.
+- **The battery version of the BraiLab PC.** Described as possible in 1992 [7], on sale in 2002
+  [42] and counted apart in 2013 [39]. How many were made, and from when, we do not know.
 - **The Windows emulation.** The paper of 2000 gives it no name and no date [37].
 - **BraiLab PC: 1990 or 1991.** The dissertation says the system was finished in 1990 [7]. The 1994
   survey and the institute's page say 1991 [15][22], and the oldest build we have is from 1991 [20].
@@ -614,3 +630,8 @@ and its place on this page is not a plan to include it.
     it in the scans posted, with its author's own account, in the thread "Spécification PCF 8200",
     Forum Retrotechnique, December 2023.
     <https://forum.retrotechnique.org/t/specification-pcf-8200/110515>
+42. Fejős László, "Megszólal a számítógép, hogy a látássérültek is használhassák", *Könyvtári
+    Levelező/lap*, October 2002, pp. 26–28. Electronic Periodicals Archive, National Széchényi
+    Library. <https://epa.oszk.hu/00300/00365/00011/pdf/KLL_EPA00365_2002-10_026-028.pdf>; an
+    archived copy:
+    <https://web.archive.org/web/20261128172654/https://epa.oszk.hu/00300/00365/00011/pdf/KLL_EPA00365_2002-10_026-028.pdf>

@@ -63,16 +63,19 @@ forrásanyag; az évszámos tételek lejjebb következnek.
   - az alapváltozat, amely a port néhány adatvezetékén, I²C-n éri el a chipet [7];
   - az akkumulátoros: „a hangszóróba akkumulátor is építhető, ekkor a hálózati adapter töltőként is
     üzemel” [7]. A szövetség raktára 2013-ban még mindig külön tartotta számon a kettőt, „Brailab
-    PC” és „akus” néven, 26 000 és 33 100 forintos értéken [39];
+    PC” és „akus” néven, 26 000 és 33 100 forintos értéken [39]. A 2002-es árukatalógusa 29 410
+    és 32 710 forintért kínálja őket, a tagoknak 2000 forinttal olcsóbban [42];
   - a „szabályos centronics változat” [7], amelyről ennél többet nem tudunk.
 - **BraiLab CD** (legkésőbb 2000). A BraiLab PC adapter doboza, benne egy TMS320C31 jelfeldolgozó
   processzor, amelyen Klatt-féle formáns szintetizátor modell fut. Azért készült, mert „ma már a
   PCF8200-as áramkör beszerzése is egyre nehezebbé vált”, a nevét pedig a CD-n megjelenő hibrid
-  hangoskönyvről kapta [37].
+  hangoskönyvről kapta [37]. A szövetség 2002-es árukatalógusában 40 000 forintba kerül, és
+  „nemcsak szintetizált beszédhang érhető el” vele, „hanem wav fájlokat is kezel” [42].
 - **BraiLab BookReader** (2000). Zárt dobozú, hordozható gép, amely hibrid hangoskönyveket játszik
   le, braille billentyűzettel; soros vonalon képernyőolvasók beszélőjeként is használható [37].
 - **Hang hardver nélkül.** Ugyanez az előadás: „Készült egy olyan emuláció is, mely az újabban
-  megjelent Windows-os ernyőolvasókkal is tud beszélni” [37].
+  megjelent Windows-os ernyőolvasókkal is tud beszélni” [37]. Két évvel később: „A BraiLab
+  szoftverei DOS-osak, de kiegészítéssel Windows alól is használhatóak” [42].
 - **Nem BraiLab, de a hangja az.** A PC Voice, Szűcs László PC-be dugható kártyája, amely Arató
   engedélyével „sorról sorra” átvette a MEA-8000-re írt text-to-speech programját, és változtatás
   nélkül használja a beszéd-adatbázisát [7].
@@ -370,6 +373,18 @@ forrásanyag; az évszámos tételek lejjebb következnek.
   letölthető: „Az első ingyenes magyar beszédszintetizátor szoftver” [14g]. Az Internet Archive-on a
   szerző kérésére közzétett oldala hozzáteszi, hogy a PCF8200 működését az egyetemen előbb egy TMS320
   jelfeldolgozó processzoron utánozták, és a szoftver ebből a munkából nőtt ki [23].
+- **2002. október: a BraiLab a szövetség árukatalógusában** (későbbi beszámoló). Egy könyvtáros
+  szaklap felkeresi a vakok szövetsége (MVGYOSZ) informatikai csoportját. Az egyik asztalon, két
+  kis hangfal között egy BraiLab PC áll, a BASIC-re, majd a CP/M-re alapozott megoldás után „már
+  a harmadik generáció képviselője”, és „a következő lépcső is látszik már: a BraiLab CD”. A cikk
+  közöl egy részletet a szövetség árukatalógusából: Brailab CD 40 000 forint; Brailab PC 29 410;
+  akkumulátoros Brailab PC 32 710; a PC adapterek tagságival 2000 forinttal olcsóbbak. A
+  legolcsóbb külföldi hang, a cseh WinTalker 3.3, 69 000 forint, egy Windows-os képernyőolvasó
+  pedig mintegy 150 ezer. A szövetség elektronikus könyvtárának szövegeit továbbra is „a még
+  mindig legelterjedtebb DOS-os megoldásokkal” teszik hangzóvá. A Multivox program májusban
+  került a kínálatba, a szövetségen keresztül száz licenc erejéig ingyen. A szövetség adatai
+  szerint Magyarországon mintegy 44 ezer vak ember él, és közülük öt százalékra tehető azoknak a
+  száma, akik számítógépet használnak [42].
 
 ## 2013
 
@@ -470,11 +485,12 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
   darabja van [39].
 - **Melyik HomeLab volt az első BraiLab.** Arató 1987-es cikke szerint a Homelab 3 [38]; a MAME
   meghajtója „Brailab 4”-nek hívja a gépét [6].
-- **A BraiLab CD: mikor, és mennyi.** Nyomtatásban csak a 2000-es előadásban találtuk, amelyből
-  annyi látszik, hogy azon a tavaszon már létezett [37]. Hogy mikor készült az első, hány darab
+- **A BraiLab CD: mikor, és mennyi.** Nyomtatásban kétszer találtuk: a 2000-es előadásban,
+  amelyből annyi látszik, hogy azon a tavaszon már létezett [37], és a szövetség 2002-es
+  árukatalógusában, amelyről szólva egy cikk még mindig a következő lépcsőnek nevezi [42]. Hogy mikor készült az első, hány darab
   volt belőle, és megtartotta-e a PCF8200 hangját, azt nem találtuk meg.
-- **A BraiLab PC akkumulátoros változata.** 1992-ben lehetőségként szerepel [7], 2013-ban külön
-  tartják számon [39]. Hogy hány készült, és mikortól, nem tudjuk.
+- **A BraiLab PC akkumulátoros változata.** 1992-ben lehetőségként szerepel [7], 2002-ben kapható
+  [42], 2013-ban külön tartják számon [39]. Hogy hány készült, és mikortól, nem tudjuk.
 - **A Windows-os emuláció.** A 2000-es előadás sem nevet, sem évszámot nem ad hozzá [37].
 - **BraiLab PC: 1990 vagy 1991.** Az értekezés szerint a rendszer 1990-ben készült el [7]. Az 1994-es
   áttekintés és az intézet oldala 1991-et mond [15][22], és a legrégebbi változat, amelyünk van,
@@ -635,3 +651,8 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
     Forum Retrotechnique „Spécification PCF 8200” című szálában (2023. december) közzétett
     szkennekből olvastuk, a szerző ottani beszámolójával együtt.
     <https://forum.retrotechnique.org/t/specification-pcf-8200/110515>
+42. Fejős László, „Megszólal a számítógép, hogy a látássérültek is használhassák”, *Könyvtári
+    Levelező/lap*, 2002. október, 26–28. o. Elektronikus Periodika Archívum, Országos Széchényi
+    Könyvtár. <https://epa.oszk.hu/00300/00365/00011/pdf/KLL_EPA00365_2002-10_026-028.pdf>;
+    archivált példány:
+    <https://web.archive.org/web/20261128172654/https://epa.oszk.hu/00300/00365/00011/pdf/KLL_EPA00365_2002-10_026-028.pdf>
