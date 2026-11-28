@@ -16,6 +16,7 @@ tétel azt is megmondja, milyen bizonyítékon áll:
   Abari Kálmán gondoz, olyan rendszerekről, amelyeknek Olaszy maga is alkotója volt;
 - **emulátor:** amit a MAME projekt rögzít a gépet emuláló meghajtójában;
 - **program:** maga a szoftver, amely fennmaradt és ma is olvasható;
+- **jegyzőkönyv:** egy szervezet saját jegyzőkönyve vagy nyilvántartása;
 - **későbbi beszámoló:** amit utólag más írt le.
 
 Ahol két forrás ellentmond egymásnak, mindkettő szerepel. Itt minden ellenőrizhető nyilvános forrásban.
@@ -34,7 +35,9 @@ Ahol két forrás ellentmond egymásnak, mindkettő szerepel. Itt minden ellenő
   négyet), a beszédsávja 0-tól 5 kHz-ig tart, a keretei 8,8 és 88 ms közöttiek, az adatsebessége 455
   és 4545 bit/s közötti, van párhuzamos és I²C busza, és 11 bites átalakító is van a chipen [1][2].
   Egy kerete öt bájt [2]. A CPCWiki megjegyzi, hogy visszafelé nem kompatibilis, de hasonlóan működik
-  [4].
+  [4]. Egyetlen 5 voltos tápfeszültségről jár, jellemzően 10 mA-t vesz fel, és van készenléti
+  üzemmódja. Amikor a beszéd leáll, az utolsó keretet egyszer megismétli gerjesztés nélkül, aztán
+  kikapcsolt órajellel takarékos üzemmódba áll [40].
 - **Amit mindkettő a gazdagépre hagy.** Egyik chip sem tud semmilyen nyelvet. Az alább felsorolt
   gépek mindegyikének magával kellett hoznia a saját hangtáblázatát és az összefűzés szabályait. Ezért
   szólhat két, azonos chipre épült gép ennyire másképp.
@@ -43,6 +46,36 @@ Ahol két forrás ellentmond egymásnak, mindkettő szerepel. Itt minden ellenő
   alkatrészdivízió fejlesztette ki egy korábbi „voice response unit” integrált változataként, és
   hogy a PCF8200 ennek az utódja lett. A chip ottani holland bemutatója így nevezi: „a beszélő
   chip, amelyet az IPO, a Nat. lab. és az ELCOMA fejlesztett ki” (saját fordítás) [30].
+
+## A BraiLab típusai
+
+Öt gép viselte ezt a nevet. Ez a felsorolás azt mondja el, melyik mi volt, és hol hiányos a
+forrásanyag; az évszámos tételek lejjebb következnek.
+
+- **BraiLab Basic** (1985). MEA8000-rel kiegészített HomeLab számítógép; a BASIC-je, az assemblere és
+  a monitora is beszél [7]. Arató 1987-es cikke szerint a beszédet „a Homelab 3 személyi
+  számítógépbe” építették be [38]; a MAME az általa emulált gépet „Brailab 4”-nek hívja [6]. Készült
+  belőle egy soros vonalas, sorozatban nem gyártott változat is: ez volt az első magyar olvasógép
+  beszélő fele [7].
+- **BraiLab Plus** (1987). CP/M-es gép Z80-nal és MEA8000-rel, már munkára szánva [7].
+- **BraiLab PC** (1990 vagy 1991). Nem számítógép: hangszóródoboz, benne PCF8200, a PC
+  nyomtatóportján [7]. Legalább három formában létezett:
+  - az alapváltozat, amely a port néhány adatvezetékén, I²C-n éri el a chipet [7];
+  - az akkumulátoros: „a hangszóróba akkumulátor is építhető, ekkor a hálózati adapter töltőként is
+    üzemel” [7]. A szövetség raktára 2013-ban még mindig külön tartotta számon a kettőt, „Brailab
+    PC” és „akus” néven, 26 000 és 33 100 forintos értéken [39];
+  - a „szabályos centronics változat” [7], amelyről ennél többet nem tudunk.
+- **BraiLab CD** (legkésőbb 2000). A BraiLab PC adapter doboza, benne egy TMS320C31 jelfeldolgozó
+  processzor, amelyen Klatt-féle formáns szintetizátor modell fut. Azért készült, mert „ma már a
+  PCF8200-as áramkör beszerzése is egyre nehezebbé vált”, a nevét pedig a CD-n megjelenő hibrid
+  hangoskönyvről kapta [37].
+- **BraiLab BookReader** (2000). Zárt dobozú, hordozható gép, amely hibrid hangoskönyveket játszik
+  le, braille billentyűzettel; soros vonalon képernyőolvasók beszélőjeként is használható [37].
+- **Hang hardver nélkül.** Ugyanez az előadás: „Készült egy olyan emuláció is, mely az újabban
+  megjelent Windows-os ernyőolvasókkal is tud beszélni” [37].
+- **Nem BraiLab, de a hangja az.** A PC Voice, Szűcs László PC-be dugható kártyája, amely Arató
+  engedélyével „sorról sorra” átvette a MEA-8000-re írt text-to-speech programját, és változtatás
+  nélkül használja a beszéd-adatbázisát [7].
 
 ## A chipek előtt
 
@@ -97,22 +130,32 @@ Ahol két forrás ellentmond egymásnak, mindkettő szerepel. Itt minden ellenő
   amellyel a magyar vakok megismerkedhettek a számítástechnikával [22]. A fejlesztők 1994-es
   áttekintése szerint 1985 nyarán készült el, oktatási célra, és 48 kilobájt maradt szabadon a
   felhasználó programjainak [15].
+- **Az első 23** (közlemény). Arató 1987-es cikke szerint a text-to-speech rendszert, „melyben az
+  MTA Nyelvtudományi Intézete is segített”, 1985 nyarán építették be a Homelab 3-ba, és a
+  Tudományszervezési és Informatikai Intézet megrendelésére 1985 őszére 23 BraiLab készült [38].
 - **1985. szeptember 18.: a szabadalmi bejelentés** (közlemény). Az értekezés hivatkozik egy aznap
   Budapesten benyújtott szabadalmi bejelentésre: eljárás és berendezés hang szintetizálására,
   előnyösen „beszéd és/vagy ének” szótár nélküli, a vezérléssel azonos idejű előállítására [7].
 - **Fejlesztőrendszer személyi számítógépen** (gyártó). A Philips folyóirata egy IBM PC-re és HP
   9816S-re készült rendszert ír le, amely elemzi a felvett beszédet, képként mutatja a paramétereit,
   és kódolja; a közepe egy „beszédadapter-doboz”, amely MEA8000 formáns szintetizátort használ, és
-  amely továbbfejleszthető, ahogy új szintetizátorok jelennek meg [31]. Egy évvel később ez a
-  PCF8200-hoz való OM8210 [1]. A cikk azzal kezdi, mire valók az ilyen chipek: a látássérülteknek a
+  amely továbbfejleszthető, ahogy új szintetizátorok jelennek meg [31]. A rendszer saját, 1985
+  márciusi adatlapja OM8210-nek hívja, és már az új chipet nevezi meg: a szintetizátorkártyáján
+  PCF8200 van, és egy foglalat a MEA8000-nek [40]. A Philips folyóirata 1986-ban a PCF8200-hoz
+  való rendszerként mutatja be [1]. A cikk azzal kezdi, mire valók az ilyen chipek: a látássérülteknek a
   tárcsázott számot kimondó telefon, a beszélő írógép és sütő nagy segítség a mindennapokban; és
   előre tekint egy olyan navigációs rendszer beszédére, amely kompaktlemezről olvassa a térképeit
   [31].
+- **1985. március: a PCF8200 papíron** (gyártó). A Philips 1986-os adatkönyve egy 1985 márciusi,
+  „Development data” jelzésű PCF8200-adatlapot közöl: ez a legkorábbi keltezett dokumentum a
+  chipről, amelyet találtunk. Mellette, ugyanazzal a dátummal, egy bemutatókártya (OM8200), a hozzá
+  való, 9 voltos elemről is működő bemutatódoboz (OM8201) és az OM8210 adatlapja áll. A MEA8000
+  adatlapja ugyanebben a könyvben 1984 októberi [40].
 
 ## 1986
 
-- **Bejelentik a PCF8200-at** (gyártó). A Philips „Development data” jelzésű adatlapja 1986 júliusi.
-  A chip alkalmazásai között felsorolja a fogyatékos embereknek szánt segédeszközöket is [2]. A
+- **A PCF8200 a Philips folyóiratában** (gyártó). Egy későbbi, még mindig „Development data”
+  jelzésű adatlap 1986 júliusi. A chip alkalmazásai között felsorolja a fogyatékos embereknek szánt segédeszközöket is [2]. A
   Philips saját folyóirata ugyanabban az évben mutatja be, egy bemutatókártyával (OM8200), amelyen
   akár tizenkét percnyi beszéd is elfér, és egy IBM PC-re készült beszédfejlesztő rendszerrel
   (OM8210) [1].
@@ -130,13 +173,23 @@ Ahol két forrás ellentmond egymásnak, mindkettő szerepel. Itt minden ellenő
   Z80 és MEA8000 van benne. Beszélő szövegszerkesztőt, terminálkezelőt és adatbázis-kezelőt kap, és
   braille fordító- és nyomtatórendszert; az értekezés szerint ez a gép már valós munkarehabilitációs
   elvárásoknak is megfelel [7]. Az 1994-es áttekintés szerint 1987 végére készült el, és német
-  nyelvű text-to-speech rendszert is kapott [15].
+  nyelvű text-to-speech rendszert is kapott [15]. Arató abban az évben megjelent cikke szerint a
+  KFKI a 77 Műszeripari Szövetkezettel dolgozott rajta: 64 kilobájt ROM és 256 kilobájt RAM, ebből
+  186 kilobájt RAM-lemez [38].
 - **95 gép** (közlemény). Kiss, Arató, Lukács, Sulyán és Vaspöri abban az évben megjelent cikke
   bemutatja a „Braille-Lab”-ot és a „Braille-Lab+”-t, közli, hogy a vakok országos szövetsége
   jóváhagyta és átvette a gépet, és meg is számolja: eddig 95 darabot helyeztek üzembe [8]. A hangot
   is leírja: 218 keret, úgy elrendezve, hogy minden hangkapcsolatot szomszédos keretek adnak ki, a
   minőség rovására: első hallásra nehezen érthető, a rendszeres használóknak viszont semmi gondot nem
-  okoz [8].
+  okoz [8]. Arató ugyanabban az évben megjelent saját cikke így számol: „Ma kb. 30 gép működik és
+  további 60 gyártása van folyamatban” [38].
+- **1987. október: vak gyerekek programozói versenyen** (későbbi beszámoló). A pécsi Medisoft '87
+  kiállításon, az országban először, külön kategóriában vak és gyengénlátó általános iskolások is
+  versenyeznek. Három iskola küld csapatot. A gyerekek kilenc hónapja tanulnak BASIC-ben
+  programozni, a dombóvári Color Ipari Szövetkezet gyártotta BraiLabon. Kovács Győző, a Neumann
+  János Számítógép-tudományi Társaság alelnöke, a zsűri vezetője végignézte, ahogy egy vak gyerek
+  hallás után megtalálja és egy pillanat alatt kijavítja a hibáját: „ha nem látom, nem hiszem”
+  [38].
 - **A Scriptovox mint olvasógép** (múzeum, közlemény). Olaszy és Gordos az edinburgh-i európai
   beszédtechnológiai konferencián mutatja be [13]. A Commodore 64 párhuzamos portjára csatlakoztatva
   Microvox-64 néven került forgalomba, a sorozatgyártást a Magamicro szövetkezet végezte; évszámot a
@@ -160,6 +213,27 @@ Ahol két forrás ellentmond egymásnak, mindkettő szerepel. Itt minden ellenő
   konferencián Arató bemutatja a BraiLab Plusba épített magyar és német nyelvű rendszerét. A
   MEA8000-re készült német adatbázist Olaszy Gábor segítségével dolgozták ki. Az énekhez, magyarul és
   németül, Arató mindkét adatbázisból külön változatot készített [7].
+- **Ki fizette** (közlemény). A szövetség folyóirata Vaspöri Teréz előszavával közli újra Arató
+  cikkét. Azt írja: a fejlesztések 1986 végéig „emberi jószándékból” folytak, barátok, ismerősök,
+  munkatársak akaratából és a KFKI támogatásával; a BraiLab Basicet kifejlesztő csoport munkadíját
+  a szövetség fizeti ki. 1986 novemberétől hivatalos téma, de anyagi fedezet nélkül, „tehát a
+  fejlesztési költségeket a gépekre kell terhelni”. Megnevezi az adakozókat: a Fővárosi Kefe- és
+  Seprűgyártó Vállalatot (százezer forint), a Fregat Sörözőt (ötvenkilencezer) és a Volán-Tefu egy
+  brigádját, amely gyűjtésből és segélykoncertből mintegy 50–60 ezer forintot adott össze [38].
+- **BraiLab a PC-re, nyomtatásban kérve** (későbbi beszámoló). Ugyanebben a számban Kovács Győző
+  IBM-kompatibilis gépekkel felszerelt munkahelyeket sürget a vak programozóknak, „esetleg az IBM
+  PC-re átdolgozott Brailab modullal kiegészítve” [38]. Ez két évvel az adapter előtt van.
+- **1988. november: PCF8200 a nyomtatóporton, Franciaországban** (közlemény, későbbi beszámoló). A
+  francia *Micro-Systèmes* közli az „Une synthèse vocale sur PC” című cikket: kis kártya PCF8200-zal
+  a PC párhuzamos portjára, BASIC programmal és gépi kódú rutinnal. A cikk szerint a chip, amelyet
+  Franciaországban az RTC, a Philips francia vállalata forgalmaz, „végre kereskedelmi forgalomban
+  kapható” (saját fordítás) [41]. A cikk szerzője, aki az RTC-nél dolgozott, 2023 decemberében egy
+  francia fórumon hozzáteszi, hogy a kártyához francia kifejezésekből és a számjegyekből álló
+  szókészlet tartozott; hogy a PCF8200-hoz fonémakönyvtárat is készített a MEA8000-éből
+  átalakítva, amely gyengébb lett, mert a két chip másképp modellezi a hangot; és hogy a PCF8200
+  „kevesebb alkalmazásban szerepelt, mint a MEA8000” (saját fordítás). A programjai és a
+  szókészletei hét darab 5¼ hüvelykes lemezen voltak, ezeket abban a hónapban postán elküldte a
+  fórum egy másik tagjának [41].
 
 ## 1989
 
@@ -179,7 +253,8 @@ Ahol két forrás ellentmond egymásnak, mindkettő szerepel. Itt minden ellenő
   hangszóróba épített PCF8200, végerősítővel és szűrővel. A chip az I²C buszán keresztül csatlakozik a
   PC nyomtatóportjára úgy, hogy annak csak néhány adatvezetékét használja, a csatlakozó pedig átmenő,
   így más eszköz is rádugható ugyanarra a portra. A fogyasztása olyan csekély, hogy a hangszóróba
-  akkumulátor is építhető. Az adapter hardverének és az I²C illesztésnek a kialakításában Lukács
+  akkumulátor is építhető, és ekkor a hálózati adapter töltőként is üzemel; az ábra 6 voltos töltőt
+  jelöl. Az adapter hardverének és az I²C illesztésnek a kialakításában Lukács
   József és Endre segített; készült szabályos centronics változat is [7].
 - **Új hang az új chiphez** (közlemény). A beszédparaméterek 4 kilobájtról 20 kilobájtra nőnek, és
   ezúttal nem hétköznapi, hanem erősen artikulált beszédmintákból készülnek. A beszélő szoftver a
@@ -275,10 +350,37 @@ Ahol két forrás ellentmond egymásnak, mindkettő szerepel. Itt minden ellenő
 
 ## 2000-től 2002-ig
 
+- **A BraiLab CD és a BookReader** (közlemény). A Networkshop 2000 konferencián Molnár Árpád,
+  Csizmazia Rafael, Vaspöri Teréz és Arató András (KFKI) bemutatja a BraiLab BookReadert: vakoknak
+  szánt hordozható gép AMD Élan (Am386 SC300) processzorral és TMS320C31 jelfeldolgozó
+  processzorral, CD-olvasóval, nyolcpontos braille billentyűzettel és négy nyíllal, ROM-DOS
+  alatt. „Hibrid” hangoskönyveket játszik le, és a programjai között van a „soros vonali beszélő”
+  is, amely a soros porton át Windows-os ernyőolvasókkal működik együtt; az angol kivonat a Linuxot
+  is említi [37].
+  Útközben az előadás három olyan dolgot rögzít a BraiLabról, amelyet máshol nyomtatásban nem
+  találtunk. A PCF8200 beszerzése nehézzé vált, ezért a csoport Klatt-féle formáns szintetizátor
+  modellt készített a TMS320C31-re. Ez a processzor, még a BookReader elkészülte előtt a BraiLab
+  PC adapter dobozába téve, lett a BraiLab CD adapter. És „készült egy olyan emuláció is, mely az
+  újabban megjelent Windows-os ernyőolvasókkal is tud beszélni”. Az előadás számokat is ad: a
+  PCF8200 adatbázisa több mint 3000 különböző beszédkeretet tartalmaz, a PC és a CD adapter pedig
+  több mint 1000 magyar vak embernek teszi lehetővé a számítógép használatát. Köszönetet mond a
+  77 Elektronika Kft.-nek, amely minden BraiLab eszköz létrehozásában segített; a BookReader
+  kifejlesztését az OMFB IKTA programja támogatta [37].
 - **Multivox 4** (múzeum). Hardver nélküli Windows-program SAPI 4.0 felülettel, 2002-től szabadon
   letölthető: „Az első ingyenes magyar beszédszintetizátor szoftver” [14g]. Az Internet Archive-on a
   szerző kérésére közzétett oldala hozzáteszi, hogy a PCF8200 működését az egyetemen előbb egy TMS320
   jelfeldolgozó processzoron utánozták, és a szoftver ebből a munkából nőtt ki [23].
+
+## 2013
+
+- **Az utolsó BraiLab PC-k a raktárban** (jegyzőkönyv). A Magyar Vakok és Gyengénlátók Országos
+  Szövetsége (MVGYOSZ) Országos Elnöksége 2013. július 15-én ülésezik; az 5. napirendi pont: „Raktáron lévő Brailab PC-k további sorsának megvitatása”. A
+  raktárban 73 darab Brailab PC és 5 darab „akus”
+  van, vadonatújan, dobozban, 2 143 308 forint könyv szerinti értéken; egy-egy eszköz értéke
+  26 000 forint volt, az akkumulátorosé 33 100. A jegyzőkönyv szerint: „A Brailab PC-k már
+  kimentek a divatból, azokat a fiatalabb generáció sosem használta, nem ismeri.” Az elnökség azt
+  javasolja, kérdezzék meg a beszélő segédeszközök forgalmazóit, tudják-e alkatrészként
+  hasznosítani őket, a döntést pedig a következő ülésre hagyja [39].
 
 ## 2026
 
@@ -322,7 +424,8 @@ chipre épülő beszédbővítőket kaptak, és otthon, Hollandiában.
 
 A Philips saját kártyáin kívül [1] minden PCF8200-ra épülő termék, amelyet nyomtatásban találtunk,
 szerepel ezen az oldalon: Budapesten a Microvox-64, a BraiLab PC és a Multivox-8, Barcelonában a
-Ciber232, Eindhovenben pedig a későbbi Pocketstem (lásd 1987-nél). A PC-ROBOT a Multivox családhoz
+Ciber232, Eindhovenben a későbbi Pocketstem (lásd 1987-nél), Franciaországban pedig egy folyóirat
+PC-s kártyája (lásd 1988-nál). A PC-ROBOT a Multivox családhoz
 tartozik, amelynek chipjeiként a múzeum a MEA8000-et, majd a PCF8200-at nevezi meg [14d]; a saját
 oldala nem írja le, melyik chip van a kártyán [14f], de azon a kártyán, amellyel dolgoztunk,
 PCF8200 van (lásd 1994-nél). Ha tudsz még egy termékről, kérlek, nyiss egy issue-t.
@@ -360,18 +463,31 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
 - **Hány BraiLab készült.** 1987-ig 95 darabot helyeztek üzembe [8]. 1993 végéig 400 BraiLab Basic,
   70 BraiLab Plus és több mint 200 BraiLab PC adapter kelt el [15]; az intézet történeti oldala
   megismétli a 400-at [22]. A múzeum az első gépekből több százról, a 90-es évekre pedig több ezer,
-  felhasználóknál lévő BraiLab PC-ről ír [14b].
+  felhasználóknál lévő BraiLab PC-ről ír [14b]. Arató 1987-es cikkében 1985 őszére 23 gép készült,
+  mintegy 30 működik, és további 60 gyártása folyik [38]; az értekezésében 1992-ig mintegy 400
+  alapgép, 60 BraiLab Plusz és 70 BraiLab PC adapter szerepel [7]. 2000-ben a PC és a CD adapter
+  együtt „több mint 1000” embert szolgál [37], 2013-ban pedig a szövetségnek még 78 eladatlan
+  darabja van [39].
+- **Melyik HomeLab volt az első BraiLab.** Arató 1987-es cikke szerint a Homelab 3 [38]; a MAME
+  meghajtója „Brailab 4”-nek hívja a gépét [6].
+- **A BraiLab CD: mikor, és mennyi.** Nyomtatásban csak a 2000-es előadásban találtuk, amelyből
+  annyi látszik, hogy azon a tavaszon már létezett [37]. Hogy mikor készült az első, hány darab
+  volt belőle, és megtartotta-e a PCF8200 hangját, azt nem találtuk meg.
+- **A BraiLab PC akkumulátoros változata.** 1992-ben lehetőségként szerepel [7], 2013-ban külön
+  tartják számon [39]. Hogy hány készült, és mikortól, nem tudjuk.
+- **A Windows-os emuláció.** A 2000-es előadás sem nevet, sem évszámot nem ad hozzá [37].
 - **BraiLab PC: 1990 vagy 1991.** Az értekezés szerint a rendszer 1990-ben készült el [7]. Az 1994-es
   áttekintés és az intézet oldala 1991-et mond [15][22], és a legrégebbi változat, amelyünk van,
   1991-es [20].
 - **A PC-ROBOT első éve.** A múzeum szerint a NIKOL 1994-től gyártotta [14f]. Az Internet Archive-on
   lévő leírás, amelyet ez a projekt írt, 1990-től 1995-ig mondja [21]; a korábbi évszámra nincs
   keltezett dokumentumunk. Az általunk látott kártyán lévő chip 1993 tavaszán készült.
-- **Mikortól lehetett megvenni a PCF8200-at.** Az 1986 júliusi adatlapon „Development data” áll
-  [2]; Nooteboom szerint a MEA8000 1988-ban kapta meg az utódját [30]; a legkorábbi dátumkód,
+- **Mikortól lehetett megvenni a PCF8200-at.** Az 1985 márciusi adatlapon „Development data” áll
+  [40], és az 1986 júliusin is [2]; egy francia folyóirat 1988 novemberében írja, hogy a chip
+  „végre kereskedelmi forgalomban kapható” [41]; Nooteboom szerint a MEA8000 1988-ban kapta meg az utódját [30]; a legkorábbi dátumkód,
   amelyet chipen láttunk, 1988 tavaszáról való [28]. Az IPO 1987-es jelentésében viszont az „új
   beszédszintetizátor”, a PCF8200 már benne van a Pocketstemben [35], tehát abban az évben létezett
-  a chip. Mind a négyhez illene, hogy 1986-ban jelentették be, 1987-ben a fejlesztők kezében volt,
+  a chip. Mindegyikhez illene, hogy 1985-től létezett papíron, 1987-ben a fejlesztők kezében volt,
   és 1988-tól adták el nagyobb számban, de ez csak a mi feltevésünk.
 - **Mikor szűnt meg a PCF8200 gyártása.** Valamikor 1993 és 2000 között. A PC-ROBOT kártyán lévő
   chip 1993 tavaszán készült (lásd 1994-nél). 2000. március 4-én Dale Grover azt írta a Useneten,
@@ -486,3 +602,36 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
 36. Beth Mineo, *Augmentative and Alternative Communication. Tech Use Guide: Using Computer
     Technology*, Council for Exceptional Children, 1990. július (ERIC-dokumentum: ED 339 152).
     <https://files.eric.ed.gov/fulltext/ED339152.pdf>
+37. Molnár Árpád, Csizmazia Rafael, Vaspöri Teréz, Arató András, „Nyílt architektúrájú mobil
+    kommunikációs rendszer vakoknak”, Networkshop 2000, Gödöllő, a konferencia CD-jén az 51.
+    előadás, ott „Nyílt rendszer - mobil, kommunikációs eszköz a vakoknak” címmel. A konferencia
+    oldala már nem szolgálja ki; archivált példányok: az előadás,
+    <http://web.archive.org/web/20060825043656/http://nws.iif.hu:80/ncd2000/docs/eloadas/51/index.htm>;
+    a szerzők névjegye,
+    <http://web.archive.org/web/20060823150321/http://nws.iif.hu/ncd2000/docs/nevjegy/nj51.htm>;
+    a magyar kivonat,
+    <http://web.archive.org/web/20060825043837/http://nws.iif.hu/ncd2000/docs/kivonat/ahu-51.htm>;
+    az angol kivonat,
+    <http://web.archive.org/web/20060825043631/http://nws.iif.hu/ncd2000/docs/kivonat/aen-51.htm>
+38. *Vakok Világa* (a Vakok és Gyengénlátók Országos Szövetségének folyóirata), 1988/3. szám: Kovács
+    Győző, „Egy diákversenyről, nagyon komolyan”, 3–5. o., átvétel a *Mikro Magazin* 1988/2.
+    számából; Vaspöri Teréz, „Kedves olvasó”, 10. o.; Arató András, „Számítástechnikai
+    segédeszközök...”, 11–13. o., átvétel a *Magyar Elektronika* 1987/8. számából. Elektronikus
+    Periodika Archívum, Országos Széchényi Könyvtár.
+    <https://epa.oszk.hu/01400/01434/00232/pdf/EPA01434_vakok_vilaga_1988_03.pdf>; archivált
+    példány:
+    <https://web.archive.org/web/20261128164242/https://epa.oszk.hu/01400/01434/00232/pdf/EPA01434_vakok_vilaga_1988_03.pdf>
+39. Magyar Vakok és Gyengénlátók Országos Szövetsége (MVGYOSZ), az Országos Elnökség 2013. július
+    15-i ülésének jegyzőkönyve (iktatószám: OE 324/2013), 5. napirendi pont.
+    <https://mvgyosz.hu/wp-content/uploads/2018/10/Eln%C3%B6ks%C3%A9gi-%C3%BCl%C3%A9s-jegyz%C5%91k%C3%B6nyve-2013-07-15-ei.pdf>;
+    archivált példány:
+    <http://web.archive.org/web/20260106081510/https://mvgyosz.hu/wp-content/uploads/2018/10/Eln%C3%B6ks%C3%A9gi-%C3%BCl%C3%A9s-jegyz%C5%91k%C3%B6nyve-2013-07-15-ei.pdf>
+40. Philips, *Data handbook: Integrated circuits, Book IC01, 1986. Radio, audio and associated
+    systems; Bipolar, MOS*: MEA8000 (1984. október), 35–47. o.; OM8200, OM8201 és OM8210 (1985.
+    március), 55–63. o.; PCF8200 (1985. március, „Development data”), 79–91. o. Szkennelt példánya
+    a Bitsavers gyűjteményében:
+    <https://bitsavers.org/components/philips/_dataBooks/1986_IC01_Philips_Radio_Audio_and_Associated_Systems.pdf>
+41. „Une synthèse vocale sur PC”, *Micro-Systèmes*, 91. szám, 1988. november, a 105. oldaltól. A
+    Forum Retrotechnique „Spécification PCF 8200” című szálában (2023. december) közzétett
+    szkennekből olvastuk, a szerző ottani beszámolójával együtt.
+    <https://forum.retrotechnique.org/t/specification-pcf-8200/110515>
