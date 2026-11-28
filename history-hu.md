@@ -61,7 +61,10 @@ forrásanyag; az évszámos tételek lejjebb következnek.
   „Brailab-3” és a Brailab IV is [45]. Készült
   belőle egy soros vonalas, sorozatban nem gyártott változat is: ez volt az első magyar olvasógép
   beszélő fele [7].
-- **BraiLab Plus** (1987). CP/M-es gép Z80-nal és MEA8000-rel, már munkára szánva [7].
+- **BraiLab Plus** (1987). CP/M-es gép Z80-nal és MEA8000-rel, már munkára szánva [7]. Az
+  Informatika Történeti Kiállítás egyik fényképén látható egy példánya: a házán fehér bottal
+  haladó ember piktogramja, a BRAILAB PLUS felirat, amelyben az I betű egy fehér bot, és egy kis
+  embléma után „-77” [47]. A fénykép leírása tőlünk származik.
 - **BraiLab PC** (1990 vagy 1991). Nem számítógép: hangszóródoboz, benne PCF8200, a PC
   nyomtatóportján [7]. Legalább három formában létezett:
   - az alapváltozat, amely a port néhány adatvezetékén, I²C-n éri el a chipet [7];
@@ -499,7 +502,11 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
   alapgép, 60 BraiLab Plusz és 70 BraiLab PC adapter szerepel [7]. 2000-ben a PC és a CD adapter
   együtt „több mint 1000” embert szolgál [37], 2013-ban pedig a szövetségnek még 78 eladatlan
   darabja van [39].
-- **Melyik HomeLab volt az első BraiLab.** Arató 1987-es cikke szerint a Homelab 3 [38]; a MAME
+- **Melyik HomeLab volt az első BraiLab.** Arató 1987-es cikke szerint a Homelab 3 [38], és a
+  Neumann János Számítógép-tudományi Társaság informatikatörténeti adattára is ezt mondja: a gép
+  „a Homelab háziszámítógép-család HomeLab-3 modelljének átalakított változata”, a dombóvári Color
+  Ipari Szövetkezet gyártotta, 1985-ben bocsátották ki, mintegy 400 működő darabbal, 64 kilobájt
+  RAM-mal és 20 kilobájt ROM-mal [48]. A MAME
   meghajtója „Brailab 4”-nek hívja a gépét [6]; egy múzeumi oldal a Homelab-4 különleges
   kiadásának nevezi, 1985-re teszi, és 4 MHz-es Z80-at és 64 kilobájt RAM-ot ad meg hozzá [43]; a
   HomeLab-rajongók saját honlapja pedig a gépek között, a HomeLab III és IV után, „BraiLab IV”-et
@@ -706,3 +713,13 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
     <https://www.holdcomputers.com/holdcomputers_elemei/doc/info/homelab.pdf>; 2024-es archivált
     példány:
     <http://web.archive.org/web/20240722110012/https://www.holdcomputers.com/holdcomputers_elemei/doc/info/homelab.pdf>
+47. „BraiLab plus, beszélő számítógép”, *A jövő múltja: Informatika Történeti Kiállítás*,
+    egy BraiLab Plus fényképével. <https://ajovomultja.hu/brailab-beszelogep>; archivált
+    példányok: a lap,
+    <http://web.archive.org/web/20260714163918/https://ajovomultja.hu/brailab-beszelogep>; a
+    fénykép,
+    <https://web.archive.org/web/20261128201828/https://ajovomultja.hu/sites/default/files/content_images/94_brailab.jpg>
+48. „Brailab háziszámítógép”, Informatikatörténeti Fórum, Neumann János Számítógép-tudományi
+    Társaság (7115. számú tétel, létrehozva 2016-ban, utoljára módosítva 2026. augusztus 3-án).
+    <https://itf.njszt.hu/termek_hardware/brailab-hazi-szamitogep/>; archivált példány:
+    <https://web.archive.org/web/20261128201933/https://itf.njszt.hu/termek_hardware/brailab-hazi-szamitogep/>
