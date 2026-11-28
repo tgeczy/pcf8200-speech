@@ -503,7 +503,11 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
   meghajtója „Brailab 4”-nek hívja a gépét [6]; egy múzeumi oldal a Homelab-4 különleges
   kiadásának nevezi, 1985-re teszi, és 4 MHz-es Z80-at és 64 kilobájt RAM-ot ad meg hozzá [43]; a
   HomeLab-rajongók saját honlapja pedig a gépek között, a HomeLab III és IV után, „BraiLab IV”-et
-  sorol fel [44]. Egy 2014-es retró számítógépes blogbejegyzésben a 3-as és a 4-es is elfér: a Brailab
+  sorol fel [44]. Egy gyűjtői ismertető sorrendben mondja el: a HomeLab 4 változatokat a dombóvári
+  Color Ipari Szövetkezet gyártotta, a géppel „részt vettek a második iskolaszámítógép
+  pályázaton, kevés sikerrel”, „később ehhez a típushoz a vakok számára kifejlesztettek egy
+  beszélő opciót”, és „ezt a típust HomeLab 4 BraiLab néven forgalmazták” [46]. Egy 2014-es retró
+  számítógépes blogbejegyzésben a 3-as és a 4-es is elfér: a Brailab
   IV-et „a Homelab IV unokatestvérének” nevezi, amely „egy MEA-8000 beszédszintetizátorral
   kibővített változat”, és hozzáteszi: „Készült korábbi Homelab változatból is házilag Brailab,
   pl. Brailab-3 néven” [45]. Ugyanez a bejegyzés azt írja, hogy a Homelab III és IV kit „már a
@@ -697,3 +701,8 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
     július 15. <https://retemu.blog.hu/2014/07/15/gepismerteto-_a_keleti_blokk-_magyarorszag_iii>;
     2014 augusztusi archivált példány:
     <http://web.archive.org/web/20140811043301/http://retemu.blog.hu:80/2014/07/15/gepismerteto-_a_keleti_blokk-_magyarorszag_iii>
+46. „HomeLab és Aircomp16 számítógépek”, a HoldComputers gyűjtemény ismertetője; a fájl 2017
+    novemberi, szerzőjeként Vidovenyecz Zsoltot nevezi meg.
+    <https://www.holdcomputers.com/holdcomputers_elemei/doc/info/homelab.pdf>; 2024-es archivált
+    példány:
+    <http://web.archive.org/web/20240722110012/https://www.holdcomputers.com/holdcomputers_elemei/doc/info/homelab.pdf>

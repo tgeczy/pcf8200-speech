@@ -484,7 +484,11 @@ and its place on this page is not a plan to include it.
   driver calls its machine "Brailab 4" [6]; a museum site calls it a special edition of the
   Homelab-4, dates it 1985, and gives it a Z80 at 4 MHz and 64 KB of RAM [43]; and the HomeLab
   enthusiasts' own site lists a "BraiLab IV" among the machines, after the HomeLab III and IV
-  [44]. A retro-computing blog of 2014 has room for both a 3 and a 4. It calls the Brailab IV "a
+  [44]. A collectors' information sheet tells it as a sequence: the HomeLab 4, made by the Color
+  cooperative of Dombóvár, was entered in the second school-computer tender "with little
+  success"; "later a talking option was developed for this type for the blind"; and that type was
+  sold as the "HomeLab 4 BraiLab" (our translations) [46]. A retro-computing blog of 2014 has room
+  for both a 3 and a 4. It calls the Brailab IV "a
   cousin of the Homelab IV", extended with a MEA-8000, and adds that Brailabs were also built at
   home from an earlier HomeLab, "for example under the name Brailab-3" (our translations) [45].
   The same post says the HomeLab III and IV kits were made by the Color cooperative, among others,
@@ -672,3 +676,8 @@ and its place on this page is not a plan to include it.
     2014. <https://retemu.blog.hu/2014/07/15/gepismerteto-_a_keleti_blokk-_magyarorszag_iii>; an
     archived copy of August 2014:
     <http://web.archive.org/web/20140811043301/http://retemu.blog.hu:80/2014/07/15/gepismerteto-_a_keleti_blokk-_magyarorszag_iii>
+46. "HomeLab és Aircomp16 számítógépek", an information sheet of the HoldComputers collection; the
+    file is dated November 2017 and names Vidovenyecz Zsolt as its author.
+    <https://www.holdcomputers.com/holdcomputers_elemei/doc/info/homelab.pdf>; an archived copy of
+    2024:
+    <http://web.archive.org/web/20240722110012/https://www.holdcomputers.com/holdcomputers_elemei/doc/info/homelab.pdf>
