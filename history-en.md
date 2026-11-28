@@ -54,7 +54,9 @@ dated entries follow below.
   monitor all speak [7]. Arató's article of 1987 says the speech went into "the Homelab 3 personal
   computer" (our translation) [38]; MAME calls the machine it emulates "Brailab 4" [6]; and a German
   home-computer museum site lists a "Homelab-4 Brailab" of 1985, "a special edition of the Homelab-4",
-  with a photograph of a machine whose case reads HOMELAB-4 [43]. One variant
+  with a photograph of a machine whose case reads HOMELAB-4 [43]. A later account says both
+  existed: a "Brailab-3" built at home from the earlier HomeLab, and the Brailab IV [45]. One
+  variant
   with a serial line was built and never made in series: it was the speaking half of the first
   Hungarian reading machine [7].
 - **BraiLab Plus** (1987). A CP/M machine with a Z80 and a MEA8000, built for work [7].
@@ -482,9 +484,14 @@ and its place on this page is not a plan to include it.
   driver calls its machine "Brailab 4" [6]; a museum site calls it a special edition of the
   Homelab-4, dates it 1985, and gives it a Z80 at 4 MHz and 64 KB of RAM [43]; and the HomeLab
   enthusiasts' own site lists a "BraiLab IV" among the machines, after the HomeLab III and IV
-  [44]. Hungarian Wikipedia's article "HomeLab" (as of April 2026) says 100 HomeLab 3s and about
-  400 HomeLab 4s were made, which would match the 400 BraiLab Basics, but it gives no source for
-  the figures and is marked as unsourced, so we do not rely on it.
+  [44]. A retro-computing blog of 2014 has room for both a 3 and a 4. It calls the Brailab IV "a
+  cousin of the Homelab IV", extended with a MEA-8000, and adds that Brailabs were also built at
+  home from an earlier HomeLab, "for example under the name Brailab-3" (our translations) [45].
+  The same post says the HomeLab III and IV kits were made by the Color cooperative, among others,
+  in runs of about 100 and about 400 machines; it names no source for the figures [45]. Hungarian
+  Wikipedia's article "HomeLab" (as of April 2026, marked as unsourced) repeats them. The 400 is
+  also the number of BraiLab Basics sold [7][15]; whether that is more than a coincidence, we
+  cannot say.
 - **BraiLab CD: when, and how many.** We have found it in print twice: in the paper of 2000, which
   shows that it existed by that spring [37], and in the federation's catalogue of 2002, where an
   article still calls it the next step [42]. When it was first made, how many there were, and
@@ -661,3 +668,7 @@ and its place on this page is not a plan to include it.
 44. "Hardver", *HOMELAB: a Homelab / Aircomp számítógépek honlapja* (homelab.8bit.hu). The site has
     since moved to homelab.homeserver.hu and no longer serves this page; an archived copy of 2019:
     <http://web.archive.org/web/20190719020322/http://homelab.8bit.hu/?q=node/3>
+45. "Gépismertető - A keleti blokk - Magyarország III.", *RetEmu* (a retro-computing blog), 15 July
+    2014. <https://retemu.blog.hu/2014/07/15/gepismerteto-_a_keleti_blokk-_magyarorszag_iii>; an
+    archived copy of August 2014:
+    <http://web.archive.org/web/20140811043301/http://retemu.blog.hu:80/2014/07/15/gepismerteto-_a_keleti_blokk-_magyarorszag_iii>

@@ -57,7 +57,8 @@ forrásanyag; az évszámos tételek lejjebb következnek.
   számítógépbe” építették be [38]; a MAME az általa emulált gépet „Brailab 4”-nek hívja [6]; egy
   német otthoniszámítógép-múzeum oldala pedig 1985-ös „Homelab-4 Brailab”-ot tart számon, mint a
   Homelab-4 különleges kiadását, egy olyan gép fényképével, amelynek a házán HOMELAB-4 felirat áll
-  [43]. Készült
+  [43]. Egy későbbi beszámoló szerint mindkettő létezett: a korábbi HomeLabból házilag készült
+  „Brailab-3” és a Brailab IV is [45]. Készült
   belőle egy soros vonalas, sorozatban nem gyártott változat is: ez volt az első magyar olvasógép
   beszélő fele [7].
 - **BraiLab Plus** (1987). CP/M-es gép Z80-nal és MEA8000-rel, már munkára szánva [7].
@@ -502,9 +503,14 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
   meghajtója „Brailab 4”-nek hívja a gépét [6]; egy múzeumi oldal a Homelab-4 különleges
   kiadásának nevezi, 1985-re teszi, és 4 MHz-es Z80-at és 64 kilobájt RAM-ot ad meg hozzá [43]; a
   HomeLab-rajongók saját honlapja pedig a gépek között, a HomeLab III és IV után, „BraiLab IV”-et
-  sorol fel [44]. A magyar Wikipédia „HomeLab” szócikke (2026 áprilisi állapotában) szerint a
-  HomeLab 3-ból 100, a 4-ből mintegy 400 példány készült, ami egyezne a 400 BraiLab Basickel, de a szócikk a számokhoz nem ad forrást, és
-  forráshiányosnak van megjelölve, ezért nem támaszkodunk rá.
+  sorol fel [44]. Egy 2014-es retró számítógépes blogbejegyzésben a 3-as és a 4-es is elfér: a Brailab
+  IV-et „a Homelab IV unokatestvérének” nevezi, amely „egy MEA-8000 beszédszintetizátorral
+  kibővített változat”, és hozzáteszi: „Készült korábbi Homelab változatból is házilag Brailab,
+  pl. Brailab-3 néven” [45]. Ugyanez a bejegyzés azt írja, hogy a Homelab III és IV kit „már a
+  Color Ipari Szövetkezet gyártmánya (is), 100 és 400 gép körüli példányszámban”; a számokhoz
+  forrást nem nevez meg [45]. A magyar Wikipédia „HomeLab” szócikke (2026 áprilisi állapotában,
+  forráshiányosnak jelölve) megismétli őket. A 400 egyben az eladott BraiLab Basicek száma is
+  [7][15]; hogy ez több-e véletlennél, nem tudjuk megmondani.
 - **A BraiLab CD: mikor, és mennyi.** Nyomtatásban kétszer találtuk: a 2000-es előadásban,
   amelyből annyi látszik, hogy azon a tavaszon már létezett [37], és a szövetség 2002-es
   árukatalógusában, amelyről szólva egy cikk még mindig a következő lépcsőnek nevezi [42]. Hogy mikor készült az első, hány darab
@@ -687,3 +693,7 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
     azóta a homelab.homeserver.hu címre költözött, és ezt a lapot már nem szolgálja ki; 2019-es
     archivált példány:
     <http://web.archive.org/web/20190719020322/http://homelab.8bit.hu/?q=node/3>
+45. „Gépismertető - A keleti blokk - Magyarország III.”, *RetEmu* (retró számítógépes blog), 2014.
+    július 15. <https://retemu.blog.hu/2014/07/15/gepismerteto-_a_keleti_blokk-_magyarorszag_iii>;
+    2014 augusztusi archivált példány:
+    <http://web.archive.org/web/20140811043301/http://retemu.blog.hu:80/2014/07/15/gepismerteto-_a_keleti_blokk-_magyarorszag_iii>
