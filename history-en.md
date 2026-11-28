@@ -72,10 +72,20 @@ dated entries follow below.
   synthesized speech it "handles wav files too" (our translation) [42].
 - **BraiLab BookReader** (2000). A closed, portable machine that plays hybrid talking books, with a
   braille keyboard; over a serial line it can also be the speaking device of a screen reader [37].
-- **A voice with no hardware.** The same paper: "An emulation was also made, which can talk with the
-  Windows screen readers that have appeared more recently" (our translation) [37]. Two years on:
-  BraiLab's programs are for DOS, "but with a supplement they can be used from Windows too" (our
-  translation) [42].
+- **BraiLab under Windows.** The same paper: "An emulation was also made, which can talk with the
+  Windows screen readers that have appeared more recently" (our translation) [37]. It does not say
+  what imitates what. Two years on: BraiLab's programs are for DOS, "but with a supplement they can
+  be used from Windows too" (our translation) [42]. The preserved programs show two ways in, and
+  both end at the adapter [20]. The resident program dated June 2000 answers a second, numbered
+  driver interface on the DOS multiplex interrupt (number D0h) besides its own; in our test of
+  November 2026, JAWS 5.10 on Windows 98 with its synthesizer set to "DECtalk PC" found it at once
+  and spoke through a real BraiLab PC, though a key press did not silence it. And a small program
+  of May 2000 speaks what arrives on a serial line, with a table that turns what Window-Eyes and
+  JAWS for Windows send for Hungarian accented letters and punctuation back into text. That is our
+  reading of the programs and our own test; no paper we have found describes either.
+- **A voice with no adapter.** The Windows speech engine that this repository's first add-on drives
+  speaks with no BraiLab hardware at all (see the [README](README.md)). We have found nothing in
+  print about it.
 - **Not a BraiLab, but its voice.** PC Voice, a card for the PC by Szűcs László, which with Arató's
   permission took over his MEA8000 text-to-speech program "line by line" and uses his speech database
   unchanged [7].
@@ -474,7 +484,9 @@ and its place on this page is not a plan to include it.
   whether it kept the voice of the PCF8200, we could not find.
 - **The battery version of the BraiLab PC.** Described as possible in 1992 [7], on sale in 2002
   [42] and counted apart in 2013 [39]. How many were made, and from when, we do not know.
-- **The Windows emulation.** The paper of 2000 gives it no name and no date [37].
+- **The Windows emulation.** The paper of 2000 gives it no name and no date, and does not say what
+  is emulated [37]. The second driver interface in the resident program of June 2000 fits it, but
+  that is our reading. When the adapter-less Windows engine was first made, we do not know.
 - **BraiLab PC: 1990 or 1991.** The dissertation says the system was finished in 1990 [7]. The 1994
   survey and the institute's page say 1991 [15][22], and the oldest build we have is from 1991 [20].
 - **PC-ROBOT's first year.** The museum says NIKOL made it from 1994 [14f]. The description on its

@@ -73,9 +73,21 @@ forrásanyag; az évszámos tételek lejjebb következnek.
   „nemcsak szintetizált beszédhang érhető el” vele, „hanem wav fájlokat is kezel” [42].
 - **BraiLab BookReader** (2000). Zárt dobozú, hordozható gép, amely hibrid hangoskönyveket játszik
   le, braille billentyűzettel; soros vonalon képernyőolvasók beszélőjeként is használható [37].
-- **Hang hardver nélkül.** Ugyanez az előadás: „Készült egy olyan emuláció is, mely az újabban
-  megjelent Windows-os ernyőolvasókkal is tud beszélni” [37]. Két évvel később: „A BraiLab
-  szoftverei DOS-osak, de kiegészítéssel Windows alól is használhatóak” [42].
+- **BraiLab Windows alatt.** Ugyanez az előadás: „Készült egy olyan emuláció is, mely az újabban
+  megjelent Windows-os ernyőolvasókkal is tud beszélni” [37]. Azt nem mondja meg, mi mit emulál.
+  Két évvel később: „A BraiLab szoftverei DOS-osak, de kiegészítéssel Windows alól is
+  használhatóak” [42]. A fennmaradt programokban két út látszik, és mindkettő az adapternél ér
+  véget [20]. A 2000 júniusi rezidens program a sajátja mellett egy második, számozott
+  meghajtófelületre is válaszol a DOS multiplex megszakításán (a D0h számon); 2026 novemberi
+  próbánkban a Windows 98-on futó JAWS 5.10, „DECtalk PC” szintetizátorra állítva, azonnal
+  megtalálta, és egy valódi BraiLab PC-n szólalt meg, bár billentyűvel nem lehetett
+  elhallgattatni. Egy 2000 májusi kis program pedig azt mondja ki, ami a soros vonalon érkezik,
+  egy olyan táblázattal, amely visszaalakítja szöveggé, amit a Window-Eyes és a JAWS for Windows
+  a magyar ékezetes betűk és az írásjelek helyett küld. Ez a programok saját olvasatunk szerinti
+  leírása és a saját próbánk; egyiket sem írja le olyan közlemény, amelyet megtaláltunk.
+- **Hang adapter nélkül.** Az a Windows-os beszédmotor, amelyet ennek a tárolónak az első
+  kiegészítője hajt meg, BraiLab hardver nélkül szólal meg (lásd a [README](README.md) fájlt).
+  Nyomtatásban semmit sem találtunk róla.
 - **Nem BraiLab, de a hangja az.** A PC Voice, Szűcs László PC-be dugható kártyája, amely Arató
   engedélyével „sorról sorra” átvette a MEA-8000-re írt text-to-speech programját, és változtatás
   nélkül használja a beszéd-adatbázisát [7].
@@ -491,7 +503,10 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
   volt belőle, és megtartotta-e a PCF8200 hangját, azt nem találtuk meg.
 - **A BraiLab PC akkumulátoros változata.** 1992-ben lehetőségként szerepel [7], 2002-ben kapható
   [42], 2013-ban külön tartják számon [39]. Hogy hány készült, és mikortól, nem tudjuk.
-- **A Windows-os emuláció.** A 2000-es előadás sem nevet, sem évszámot nem ad hozzá [37].
+- **A Windows-os emuláció.** A 2000-es előadás sem nevet, sem évszámot nem ad hozzá, és azt sem
+  mondja meg, mit emulál [37]. A 2000 júniusi rezidens program második meghajtófelülete illik rá,
+  de ez a mi olvasatunk. Hogy az adapter nélküli Windows-os beszédmotor mikor készült először,
+  nem tudjuk.
 - **BraiLab PC: 1990 vagy 1991.** Az értekezés szerint a rendszer 1990-ben készült el [7]. Az 1994-es
   áttekintés és az intézet oldala 1991-et mond [15][22], és a legrégebbi változat, amelyünk van,
   1991-es [20].
