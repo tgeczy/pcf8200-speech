@@ -480,7 +480,11 @@ and its place on this page is not a plan to include it.
   "more than 1000" people [37], and in 2013 the federation still has 78 unsold [39].
 - **Which HomeLab the first BraiLab was.** Arató's 1987 article says the Homelab 3 [38]; MAME's
   driver calls its machine "Brailab 4" [6]; a museum site calls it a special edition of the
-  Homelab-4, dates it 1985, and gives it a Z80 at 4 MHz and 64 KB of RAM [43].
+  Homelab-4, dates it 1985, and gives it a Z80 at 4 MHz and 64 KB of RAM [43]; and the HomeLab
+  enthusiasts' own site lists a "BraiLab IV" among the machines, after the HomeLab III and IV
+  [44]. Hungarian Wikipedia's article "HomeLab" (as of April 2026) says 100 HomeLab 3s and about
+  400 HomeLab 4s were made, which would match the 400 BraiLab Basics, but it gives no source for
+  the figures and is marked as unsourced, so we do not rely on it.
 - **BraiLab CD: when, and how many.** We have found it in print twice: in the paper of 2000, which
   shows that it existed by that spring [37], and in the federation's catalogue of 2002, where an
   article still calls it the next step [42]. When it was first made, how many there were, and
@@ -654,3 +658,6 @@ and its place on this page is not a plan to include it.
     S. Walgenbach. <http://www.homecomputer.de/pages/f_info.html?Homelab-4_Brailab.html>; the
     entry's text, archived in 2021:
     <http://web.archive.org/web/20210401181107/http://www.homecomputer.de/pages/MachineInfo/Homelab-4_Brailab.html>
+44. "Hardver", *HOMELAB: a Homelab / Aircomp számítógépek honlapja* (homelab.8bit.hu). The site has
+    since moved to homelab.homeserver.hu and no longer serves this page; an archived copy of 2019:
+    <http://web.archive.org/web/20190719020322/http://homelab.8bit.hu/?q=node/3>
