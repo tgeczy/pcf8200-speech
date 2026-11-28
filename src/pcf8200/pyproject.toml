@@ -14,7 +14,7 @@ keywords = ["pcf8200", "speech-synthesis", "formant", "brailab", "ciber232", "tt
 dependencies = ["numpy>=1.20"]
 
 [project.urls]
-Homepage = "https://github.com/tgeczy/Brailab-wrapper"
+Homepage = "https://github.com/tgeczy/pcf8200-speech"
 
 [tool.setuptools]
 packages = ["pcf8200"]

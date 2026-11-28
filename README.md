@@ -1,4 +1,4 @@
-# Brailab-wrapper
+# pcf8200-speech
 
 [English](#english) · [Magyarul](#magyarul)
 

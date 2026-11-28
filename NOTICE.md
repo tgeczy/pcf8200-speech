@@ -81,7 +81,7 @@ the questions asked are given.
 If you are a rights holder, including an institution where this software was
 developed, such as BME-TT or any other, and you disagree with this notice or
 would like to see the details of the permission, please open an issue at
-<https://github.com/tgeczy/Brailab-wrapper/issues>, or, if you would rather not
+<https://github.com/tgeczy/pcf8200-speech/issues>, or, if you would rather not
 raise it in public, write to Géczy Tamás at the e-mail address on his GitHub
 profile, <https://github.com/tgeczy>. We will answer promptly, and remove anything
 you ask us to.
@@ -164,7 +164,7 @@ kérdéseket adjuk meg.
 Ha Ön jogtulajdonos, ideértve azt az intézményt is, ahol ez a szoftver készült,
 például a BME-TT vagy bármely más intézmény, és nem ért egyet ezzel a
 közleménnyel, vagy szeretné látni az engedély részleteit, kérjük, nyisson egy
-bejelentést (issue-t): <https://github.com/tgeczy/Brailab-wrapper/issues>, vagy
+bejelentést (issue-t): <https://github.com/tgeczy/pcf8200-speech/issues>, vagy
 ha nem szeretné nyilvánosan felvetni, írjon Géczy Tamásnak a GitHub-profilján
 megadott e-mail-címre: <https://github.com/tgeczy>. Gyorsan válaszolunk, és amit
 kér, eltávolítjuk.

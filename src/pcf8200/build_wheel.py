@@ -95,7 +95,7 @@ def main():
                 "Name: pcf8200\n"
                 "Version: %s\n"
                 "Summary: %s\n"
-                "Home-page: https://github.com/tgeczy/Brailab-wrapper\n"
+                "Home-page: https://github.com/tgeczy/pcf8200-speech\n"
                 "License: MIT\n"
                 "Requires-Python: %s\n"
                 "Requires-Dist: %s\n"

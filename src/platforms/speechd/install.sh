@@ -194,7 +194,7 @@ fetch_tts() {
             echo "  BraiLab TTS: this package does not say which release it belongs to; use --tts-file"
             return 1
         fi
-        base="https://github.com/tgeczy/Brailab-wrapper/releases/download/$tag"
+        base="https://github.com/tgeczy/pcf8200-speech/releases/download/$tag"
     fi
     download="$(mktemp -d)"
     echo "  BraiLab TTS: fetching $base/$name"
