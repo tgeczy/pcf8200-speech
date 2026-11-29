@@ -170,6 +170,61 @@ def test_the_noise_does_not_depend_on_where_a_block_starts():
     assert not np.array_equal(whole, bright.white(-200, 1000, T.SEED_HISS + 1))
 
 
+# ---- the second mode: the voiced part's mirror images -------------------------
+
+def _voiced_part(seed, seconds=0.4):
+    """An utterance with hiss in it, and its voiced part alone beside the two render() takes."""
+    r = random.Random(seed)
+    n = int(seconds * core.RATE)
+    x = np.arange(n) / n
+    amp = np.sin(np.pi * x) * 0.4
+    noise = np.where((x > 0.4) & (x < 0.7), 0.3, 0.0) * np.sin(np.pi * x)
+    pitch = r.uniform(70, 110) + 30 * x
+    fc = np.array([np.full(n, v) for v in (r.uniform(300, 800), r.uniform(1000, 2200), 2700.0, 3400.0, 4300.0)])
+    bw = np.full((5, n), 120.0)
+    kw = dict(gain=core.HIGHPASS_MAKEUP, knee=core.SOFTKNEE)
+    off, voiced = np.zeros(n), np.ones(n, bool)
+    return (core.Core(5, **kw).run(amp, pitch, voiced, fc, bw, noise_amp=noise),
+            core.Core(5, **kw).run(off, pitch, voiced, fc, bw, noise_amp=noise),
+            core.Core(5, **kw).run(amp, pitch, voiced, fc, bw, noise_amp=off))
+
+
+@pytest.mark.parametrize("hz, down", [(3750.0, 24.0), (2750.0, 32.5), (1750.0, 41.0)])
+def test_an_image_is_the_mirror_at_the_boxs_slope(hz, down):
+    """A tone at f in the voiced part comes out again at 10 kHz - f, as a D/A converter would put it,
+    `down` dB under itself by the slope measured on the real box and IMAGES times that."""
+    n = 6000
+    tone = 0.1 * np.sin(2 * np.pi * hz * np.arange(n) / T.RATE_IN)
+    zero = np.zeros(n)
+    images = T.IMAGES * bright.render(zero, zero, voiced=tone, parts=True)[2]
+    spectrum = np.abs(np.fft.rfft(images[4800:-4800] * np.hanning(len(images) - 9600)))
+    f = np.fft.rfftfreq(len(images) - 9600, 1.0 / T.RATE_OUT)
+    assert abs(f[np.argmax(spectrum)] - (10000.0 - hz)) < 5.0
+    middle = images[4800:-4800]
+    level = 20 * np.log10(np.sqrt(2.0 * np.mean(middle ** 2)) / 0.1)
+    assert abs(level - (20 * np.log10(T.IMAGES) - down)) < 0.3
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_the_images_add_nothing_below_the_crossover(seed):
+    y, yn, yv = _voiced_part(seed)
+    low, band, images = bright.render(y, yn, voiced=yv, parts=True)
+    added = T.IMAGES * images
+    assert _db(added) > _db(low) - 50, "the material must drive the images, or this proves nothing"
+    assert _db(_below(added, 4000.0)) < _db(_below(low, 4000.0)) - 80
+
+
+def test_the_images_are_a_choice():
+    """Without the voiced part the stage is the bright voice, to the last bit: the second mode changes
+    nothing unless it is asked for, and then only by what the images are."""
+    y, yn, yv = _voiced_part(5)
+    plain = bright.render(y, yn)
+    low, band, images = bright.render(y, yn, voiced=yv, parts=True)
+    assert np.array_equal(plain, low + T.HISS * band)
+    assert np.array_equal(bright.render(y, yn, voiced=yv), plain + T.IMAGES * images)
+    assert images.any()
+
+
 # ---- the C, held to the reference -------------------------------------------
 
 @needs_c
@@ -196,6 +251,31 @@ def test_c_is_the_reference_to_the_last_bit_without_hiss(seed):
     y, yn, _, _ = _utterance(100 + seed, hiss=False, seconds=0.4)
     assert not yn.any()
     assert np.array_equal(native.NativeBright().render(y, yn, block=333), bright.render(y, yn))
+
+
+@needs_c
+@pytest.mark.parametrize("seed", range(4))
+def test_c_matches_the_reference_with_the_images(seed):
+    y, yn, yv = _voiced_part(seed)
+    want = bright.render(y, yn, voiced=yv)
+    got = native.NativeBright().render(y, yn, voiced=yv, block=[1, 50, 333, 4000][seed])
+    assert len(got) == len(want)
+    assert np.max(np.abs(got - want)) <= AUDIO_TOL * max(1.0, np.max(np.abs(want)))
+    assert np.array_equal(np.round(got * 32767), np.round(want * 32767))
+    zero = np.zeros(len(y))                     # no hiss, so no log10: to the last bit
+    assert np.array_equal(native.NativeBright().render(yv, zero, voiced=yv, block=97),
+                          bright.render(yv, zero, voiced=yv))
+
+
+@needs_c
+def test_c_the_images_are_one_utterance_at_a_time():
+    """An utterance with images, then one without: the second is the bright voice as if the first had
+    never been."""
+    y, yn, yv = _voiced_part(6)
+    c = native.NativeBright()
+    plain = c.render(y, yn, block=64)
+    c.render(y, yn, voiced=yv, block=64)
+    assert np.array_equal(c.render(y, yn, block=64), plain)
 
 
 @needs_c

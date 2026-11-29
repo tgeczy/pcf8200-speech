@@ -36,9 +36,13 @@ PCF8200_API void pcf8200_bright_reset(pcf8200_bright *b);
 /* The next n samples of an utterance, at 10 kHz: the voice, and the same samples from the same
  * core with only the hiss (pcf8200_run_split's out_hiss).  Writes what is ready to `out` (at most
  * PCF8200_BRIGHT_ROOM(n) samples, at 48 kHz) and returns how many: the stage looks 60 ms ahead,
- * so the first calls may return 0. */
+ * so the first calls may return 0.
+ *
+ * voiced is NULL for the bright voice.  Given (pcf8200_run_split's out_voiced), the voiced part's
+ * mirror images above 5 kHz are added too: the second mode, experimental, which brightens the
+ * vowels and aliases.  An utterance is all one or all the other, as its first push has it. */
 PCF8200_API int pcf8200_bright_push(pcf8200_bright *b, const double *y, const double *hiss,
-                                    int n, double *out);
+                                    const double *voiced, int n, double *out);
 
 /* The utterance is over: writes the rest (at most PCF8200_BRIGHT_FLUSH_ROOM samples) and resets.
  * An utterance of n samples gives (24 n + 4) / 5 in all. */

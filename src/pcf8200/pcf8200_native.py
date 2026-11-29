@@ -103,8 +103,8 @@ def load():
         lib.pcf8200_bright_destroy.restype = None
         lib.pcf8200_bright_reset.argtypes = [ctypes.c_void_p]
         lib.pcf8200_bright_reset.restype = None
-        lib.pcf8200_bright_push.argtypes = [ctypes.c_void_p, _c_double_p, _c_double_p, ctypes.c_int,
-                                            _c_double_p]
+        lib.pcf8200_bright_push.argtypes = [ctypes.c_void_p, _c_double_p, _c_double_p, _c_double_p,
+                                            ctypes.c_int, _c_double_p]
         lib.pcf8200_bright_flush.argtypes = [ctypes.c_void_p, _c_double_p]
         _lib = lib
     return _lib
@@ -226,14 +226,17 @@ class NativeBright:
     def reset(self):
         self.lib.pcf8200_bright_reset(self._state)
 
-    def push(self, y, hiss):
-        """The next samples of the utterance, at 10 kHz; what is ready, at 48 kHz."""
+    def push(self, y, hiss, voiced=None):
+        """The next samples of the utterance, at 10 kHz; what is ready, at 48 kHz.  voiced: bright.render's."""
         y, hiss = np.ascontiguousarray(y, dtype=float), np.ascontiguousarray(hiss, dtype=float)
         n = len(y)
-        if len(hiss) != n:
+        if voiced is not None:
+            voiced = np.ascontiguousarray(voiced, dtype=float)
+        if len(hiss) != n or (voiced is not None and len(voiced) != n):
             raise ValueError("the inputs are one length")
         out = np.empty((n + 49) // 50 * 240)
-        got = self.lib.pcf8200_bright_push(self._state, _doubles(y), _doubles(hiss), n, _doubles(out))
+        got = self.lib.pcf8200_bright_push(self._state, _doubles(y), _doubles(hiss),
+                                           None if voiced is None else _doubles(voiced), n, _doubles(out))
         return out[:got]
 
     def flush(self):
@@ -241,9 +244,10 @@ class NativeBright:
         out = np.empty(self.FLUSH_ROOM)
         return out[:self.lib.pcf8200_bright_flush(self._state, _doubles(out))]
 
-    def render(self, y, hiss, block=None):
+    def render(self, y, hiss, voiced=None, block=None):
         """One utterance, pushed `block` samples at a time (all at once when None)."""
         n = len(y)
         block = block or max(n, 1)
-        out = [self.push(y[i:i + block], hiss[i:i + block]) for i in range(0, n, block)]
+        out = [self.push(y[i:i + block], hiss[i:i + block], None if voiced is None else voiced[i:i + block])
+               for i in range(0, n, block)]
         return np.concatenate(out + [self.flush()])

@@ -13,7 +13,14 @@ What comes out
     burst, and nothing new speaks on its own.
     The vowels get nothing: where the hiss source is silent, what comes out is the voice and only the voice.
 
-What goes in: the voice, and the same utterance from the same core with the hiss source alone.  Both at 10 kHz.
+    That is the bright voice.  A second mode, experimental, adds one thing for the vowels: the voiced part's own
+    mirror images above 5 kHz.  A D/A converter makes them (at f, what the voice has at 10 kHz - f) and the
+    real box lets a little of them out; here they have the slope measured on the box, turned up by IMAGES.
+    They are made of the voice's own samples, so they ring as it rings and need no following.  They brighten
+    the vowels and they alias: the images are not harmonics of the voice.  Not for every ear.
+
+What goes in: the voice, and the same utterance from the same core with the hiss source alone; for the second
+mode, with the voiced source alone as well.  All at 10 kHz.
 
 What was tried on the vowels, and why none of it is here.  The first versions also gave the voiced sounds a band
 above 5 kHz: harmonics of the pitch, and breath (noise pulsing with the pitch), both scaled from the top of the
@@ -23,6 +30,7 @@ The measurements agree with the ear.  In a vowel the voice's own top is 46 to 60
 loud enough to hear stands 10 to 20 dB above it across a gap, and it was made of bare clicks or of noise, with
 none of the ringing the voice's resonators give.  Copying the voice's own 2.5 to 5 kHz band upward was worse
 (plain aliasing).  With nothing added on the vowels the rattle was gone, and the brighter s and sz stayed.
+The mirror images were the one addition that could be lived with, so they are kept as a choice.
 
 Everything is a fixed filter with a fixed look-ahead, so C can do the same sums a block at a time.  The sums are
 written in the order C makes them: nothing here may be handed to a library routine that picks its own.  A
@@ -39,7 +47,7 @@ except ImportError:
 RATE_IN, RATE_OUT = T.RATE_IN, T.RATE_OUT
 _M32 = np.uint64(0xFFFFFFFF)
 _UP, _SEAM, _HIGH, _LOW, _FAST = (np.array(a) for a in (T.UP, T.BAND_SEAM, T.BAND_HIGH, T.BAND_LOW, T.FAST))
-_FLAT, _FALL = np.array(T.NOISE_FLAT), np.array(T.NOISE_FALL)
+_FLAT, _FALL, _IMAGE = np.array(T.NOISE_FLAT), np.array(T.NOISE_FALL), np.array(T.IMAGE)
 
 
 def length(n):
@@ -117,14 +125,15 @@ def _between(x, taps, n):
     return out
 
 
-def render(y, hiss, parts=False):
+def render(y, hiss, voiced=None, parts=False):
     """The bright voice for one utterance.  y, hiss: arrays of one length, at 10 kHz.
-    parts=True returns (low band, hiss band) before the mix, for looking at."""
+    voiced: the voiced part, for the second mode (its mirror images are added); None for the bright voice.
+    parts=True returns (low band, hiss band) before the mix, and the images after them when voiced is given."""
     y, hiss = np.asarray(y, dtype=float), np.asarray(hiss, dtype=float)
     n_in = len(y)
     n = length(n_in)
     if n == 0:
-        return (np.zeros(0),) * 2 if parts else np.zeros(0)
+        return (np.zeros(0),) * (2 if voiced is None else 3) if parts else np.zeros(0)
     hop = T.STEP_IN
     steps = -(-n_in // hop)
     m = np.arange(n, dtype=np.int64)
@@ -153,6 +162,10 @@ def render(y, hiss, parts=False):
     flat, fall = flat.total(), fall.total()
     band = np.where(dn48 * T.SEAM_WIDTH >= T.LIVE, np.sqrt(dn48) * (lean48 * flat + (1.0 - lean48) * fall), 0.0)
 
+    if voiced is None:
+        return (low, band) if parts else low + T.HISS * band
+    # ---- the second mode: the voiced part's mirror images, through UP's twin
+    images = _between(np.asarray(voiced, dtype=float), _IMAGE, n)
     if parts:
-        return low, band
-    return low + T.HISS * band
+        return low, band, images
+    return (low + T.HISS * band) + T.IMAGES * images

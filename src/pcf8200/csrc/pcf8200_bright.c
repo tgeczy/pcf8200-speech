@@ -29,16 +29,18 @@
 typedef char bright_sizes_fit[(BRIGHT_BAND_TAPS == 129 && BRIGHT_FAST_TAPS == 81 && IN == 50 && OUT == 240
                                && LAT == 12 && BRIGHT_UP_FACTOR == 24 && BRIGHT_DOWN_FACTOR == 5
                                && BRIGHT_UP_CENTRE >= 24 * IN && BRIGHT_UP_CENTRE < 24 * (IN + 1)
-                               && BRIGHT_UP_TAPS <= 24 * 2 * IN + 24 && (BRIGHT_NOISE_TAPS & 1)) ? 1 : -1];
+                               && BRIGHT_UP_TAPS <= 24 * 2 * IN + 24 && (BRIGHT_NOISE_TAPS & 1)
+                               && BRIGHT_IMAGE_TAPS == BRIGHT_UP_TAPS) ? 1 : -1];
 
 struct pcf8200_bright {
-    double part[2][IN];     /* a step being filled: y, hiss */
+    double part[3][IN];     /* a step being filled: y, hiss, voiced */
     int fill;
+    int images;             /* the second mode: the voiced part's mirror images are added */
     long long total_in, total_out;
     long steps;             /* steps taken in */
     uint32_t noise_at;      /* the 48 kHz sample the noise window starts at, less half a filter */
 
-    double y[HY];
+    double y[HY], v[HY];    /* v: the voiced part, when its images are wanted */
     double xn[HX];
     double b2s[HB], b2h[HB], b2l[HB];
     double dn[HE], lean[HE];
@@ -135,18 +137,23 @@ static void emit(pcf8200_bright *b, double *out)
             band = sqrt(dn48) * (lean * flat + (1.0 - lean) * fall);
         }
         out[u] = low + BRIGHT_HISS * band;
+        if (b->images)          /* the voiced part through the low band's twin: 5 to 9.5 kHz */
+            out[u] = out[u] + BRIGHT_IMAGES * fir(BRIGHT_IMAGE + rr, 24, (BRIGHT_IMAGE_TAPS - 1 - rr) / 24 + 1,
+                                                  b->v + IN + jj);
     }
     memmove(b->wh, b->wh + OUT, (size_t)NW * sizeof(double));
     b->noise_at += (uint32_t)OUT;
 }
 
 /* One step in; 240 samples out once the stage has its look-ahead.  Returns how many. */
-static int step(pcf8200_bright *b, const double *y, const double *hiss, double *out)
+static int step(pcf8200_bright *b, const double *y, const double *hiss, const double *voiced, double *out)
 {
     double sq[3][IN], level[IN], lean[IN];
     int i;
 
     slide(b->y, HY, y, IN);
+    if (b->images)
+        slide(b->v, HY, voiced, IN);
     slide(b->xn, HX, hiss, IN);
 
     /* the bands, for the hop two steps back (the filters reach 64 samples ahead): sample
@@ -183,11 +190,14 @@ static int step(pcf8200_bright *b, const double *y, const double *hiss, double *
     return OUT;
 }
 
-int pcf8200_bright_push(pcf8200_bright *b, const double *y, const double *hiss, int n, double *out)
+int pcf8200_bright_push(pcf8200_bright *b, const double *y, const double *hiss, const double *voiced,
+                        int n, double *out)
 {
     int at = 0, written = 0;
     if (n <= 0)
         return 0;
+    if (!b->total_in)
+        b->images = voiced != NULL;
     b->total_in += n;
     while (at < n) {
         int take = IN - b->fill;
@@ -195,11 +205,15 @@ int pcf8200_bright_push(pcf8200_bright *b, const double *y, const double *hiss, 
             take = n - at;
         memcpy(b->part[0] + b->fill, y + at, (size_t)take * sizeof(double));
         memcpy(b->part[1] + b->fill, hiss + at, (size_t)take * sizeof(double));
+        if (voiced)
+            memcpy(b->part[2] + b->fill, voiced + at, (size_t)take * sizeof(double));
+        else
+            memset(b->part[2] + b->fill, 0, (size_t)take * sizeof(double));
         b->fill += take;
         at += take;
         if (b->fill == IN) {
             b->fill = 0;
-            written += step(b, b->part[0], b->part[1], out + written);
+            written += step(b, b->part[0], b->part[1], b->part[2], out + written);
         }
     }
     b->total_out += written;
@@ -213,12 +227,12 @@ int pcf8200_bright_flush(pcf8200_bright *b, double *out)
     long long left = total - b->total_out;
     int written = 0, i;
     if (b->fill) {
-        for (i = 0; i < 2; i++)
+        for (i = 0; i < 3; i++)
             memset(b->part[i] + b->fill, 0, (size_t)(IN - b->fill) * sizeof(double));
-        written += step(b, b->part[0], b->part[1], out + written);
+        written += step(b, b->part[0], b->part[1], b->part[2], out + written);
     }
     for (i = 0; i < LAT && written < left; i++)
-        written += step(b, silence, silence, out + written);
+        written += step(b, silence, silence, silence, out + written);
     if (left > written)
         left = written;
     pcf8200_bright_reset(b);

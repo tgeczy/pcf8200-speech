@@ -34,6 +34,14 @@ NOISE_TAPS = 383
 #: 2026-11-29: at 1.0 it was "way too sharp".
 HISS = 0.4
 
+#: The mirror images (the second mode, experimental).  A D/A converter gives the voice's images above 5 kHz: at f,
+#: what the voice has at 10 kHz - f.  The real box lets a little of them out: IMAGE_AT dB down at 6.25 kHz and
+#: IMAGE_SLOPE dB more for each kilohertz, measured on recordings of it.  That slope is kept and the level turned
+#: up by IMAGES, the level heard and passed as "experimental: brighter vowels, with aliasing" on 2026-11-29.
+IMAGE_AT, IMAGE_SLOPE = 24.0, 8.5
+IMAGE_FROM, IMAGE_FADE = (5000.0, 5250.0), (8500.0, 9500.0)   # gone before the image of the first formant
+IMAGES = 13.0
+
 
 def xfade_up(f):
     import numpy as np
@@ -86,6 +94,15 @@ def design():
     for name, shape in noise_shapes(f).items():
         scale = math.sqrt(3.0 * (RATE_OUT / 2.0) / np.mean(shape[ref] ** 2))
         t[name] = _sampled_fir(shape * scale, NOISE_TAPS, 6.0)
+    # the mirror images: the same kind of filter as UP (at 240 kHz, the same length and centre, so the two
+    # stay in step), passing 5 to 9.5 kHz where UP passes 0 to 5
+    nfft = 1 << 18
+    f = np.fft.rfftfreq(nfft, 1.0 / (RATE_IN * UP))
+    shape = np.where((f > IMAGE_FROM[0]) & (f < 2 * 0.5 * RATE_IN),
+                     10 ** (-(IMAGE_AT + IMAGE_SLOPE * (f - 6250.0) / 1000.0) / 20.0), 0.0)
+    shape = shape * np.clip((f - IMAGE_FROM[0]) / (IMAGE_FROM[1] - IMAGE_FROM[0]), 0.0, 1.0) \
+        * (1.0 - np.clip((f - IMAGE_FADE[0]) / (IMAGE_FADE[1] - IMAGE_FADE[0]), 0.0, 1.0))
+    t["IMAGE"] = _sampled_fir(shape * UP, len(t["UP"]), 0.1102 * (100.0 - 8.7))
     return {k: [float(v) for v in a] for k, a in t.items()}
 
 
@@ -97,10 +114,10 @@ def constants(t):
             ("BAND_TAPS", BAND_TAPS), ("FAST_TAPS", len(t["FAST"])), ("NOISE_TAPS", NOISE_TAPS),
             ("SEAM_WIDTH", SEAM[1] - SEAM[0]),
             ("LIVE", 1e-14), ("TILT_OFFSET", 3.0), ("TILT_SPAN", 15.0),
-            ("HISS", HISS), ("SEED_HISS", 0x7A3C59D1)]
+            ("HISS", HISS), ("SEED_HISS", 0x7A3C59D1), ("IMAGE_TAPS", len(t["IMAGE"])), ("IMAGES", IMAGES)]
 
 
-ARRAYS = ("UP", "BAND_SEAM", "BAND_HIGH", "BAND_LOW", "FAST", "NOISE_FLAT", "NOISE_FALL")
+ARRAYS = ("UP", "BAND_SEAM", "BAND_HIGH", "BAND_LOW", "FAST", "NOISE_FLAT", "NOISE_FALL", "IMAGE")
 
 
 def _wrap(values, indent):

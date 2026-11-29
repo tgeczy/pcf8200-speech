@@ -13,6 +13,7 @@ import struct
 BLOCK = 4000
 BRIGHT_BLOCK = 22320                # BRAILAB_VOICE_BRIGHT_BLOCK
 BRIGHT_RATE = 48000
+ORIGINAL, BRIGHT, BRIGHT_IMAGES = 0, 1, 2      # brailab_voice.h: what begin's `bright` may be
 RATE = 10000
 _short_p = ctypes.POINTER(ctypes.c_short)
 
@@ -89,11 +90,13 @@ class Voice:
             self._v = None
 
     def begin(self, text, pitch=1.0, time_scale=1.0, furcsa=False, intonation=True, gain=1.0, bright=False):
-        """bright: the same voice at 48 kHz with a new band above 5 kHz; `rate` says which it is."""
+        """bright: False or ORIGINAL for the BraiLab PC's own voice; True or BRIGHT for the same voice at
+        48 kHz with its hiss carried on above 5 kHz; BRIGHT_IMAGES for that with the vowels brightened by
+        their mirror images (experimental: it aliases).  `rate` says which rate it is."""
         if isinstance(text, str):
             text = encode(text)
         if self.lib.brailab_voice_bright(self._v, int(bright)):
-            raise MemoryError("the bright voice")
+            raise ValueError("no such voice, or no memory for it")
         if self.lib.brailab_voice_begin(self._v, text, len(text), pitch, time_scale,
                                         int(furcsa), int(intonation), gain):
             raise ValueError("a setting is out of range")

@@ -42,12 +42,19 @@ TALKHUN_API void brailab_voice_destroy(brailab_voice *v);
 TALKHUN_API int brailab_voice_begin(brailab_voice *v, const uint8_t *text, int len, double pitch,
                                     double time_scale, int furcsa, int intonation, double gain);
 
-/* The voice of the utterances begun from now on: 0 the BraiLab PC's own, at 10 kHz, and 1 the
- * bright one, at 48 kHz.  The bright voice is the same voice below about 4.75 kHz, sample for
- * sample but for the rate, with its hiss (s, sz, cs, the bursts) carried on above; its vowels are
- * the BraiLab PC's (pcf8200_bright.h).  An utterance already begun keeps the voice it began with.
- * Returns 0, or -1 when there is no memory. */
-TALKHUN_API int brailab_voice_bright(brailab_voice *v, int on);
+/* The voice of the utterances begun from now on.  BRAILAB_VOICE_ORIGINAL is the BraiLab PC's own,
+ * at 10 kHz.  The other two are at 48 kHz and are the same voice below about 4.75 kHz, sample for
+ * sample but for the rate (pcf8200_bright.h):
+ *   BRAILAB_VOICE_BRIGHT           its hiss (s, sz, cs, the bursts) carried on above 5 kHz; its
+ *                                  vowels are the BraiLab PC's
+ *   BRAILAB_VOICE_BRIGHT_IMAGES    that, and the vowels brightened by their own mirror images,
+ *                                  which alias; experimental
+ * An utterance already begun keeps the voice it began with.  Returns 0, or -1 when there is no
+ * memory or no such voice. */
+#define BRAILAB_VOICE_ORIGINAL 0
+#define BRAILAB_VOICE_BRIGHT 1
+#define BRAILAB_VOICE_BRIGHT_IMAGES 2
+TALKHUN_API int brailab_voice_bright(brailab_voice *v, int voice);
 
 /* The sample rate of the utterance begun last: 10000, or 48000 when it is bright. */
 TALKHUN_API int brailab_voice_rate(const brailab_voice *v);

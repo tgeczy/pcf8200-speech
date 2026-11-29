@@ -346,3 +346,23 @@ def test_the_bright_voice_adds_nothing_on_the_vowels(voice):
     assert _db(plain - _below(plain, 5250.0)) < _db(plain) - 60
     hissy, _ = _samples(voice, "Szép csendes szombat este, száz szál sás.", bright=True, time_scale=0.625)
     assert _db(hissy) - 40 < _db(hissy - _below(hissy, 5250.0)) < _db(hissy) - 15
+
+
+def test_the_images_voice_is_the_bright_voice_with_brighter_vowels(voice):
+    """BRIGHT_IMAGES: the bright voice, and the vowels' own mirror images above 5 kHz (experimental: it
+    aliases).  Below 4 kHz it is still the BraiLab PC voice; a text with no hiss in it, which the bright
+    voice leaves bare above the crossover, has a band there; and an utterance in the bright voice after it
+    is what it was before."""
+    text = "mama, lombon a lila alma"
+    before = b"".join(voice.stream(text, bright=brailab_voice.BRIGHT, time_scale=0.625))
+    classic, _ = _samples(voice, text, time_scale=0.625)
+    images, _ = _samples(voice, text, bright=brailab_voice.BRIGHT_IMAGES, time_scale=0.625)
+    assert voice.rate == 48000
+    same = _upsampled(classic)
+    assert len(images) == len(same)
+    assert _db(_below(images - same, 4000.0)) < _db(_below(same, 4000.0)) - 70
+    assert _db(images) - 45 < _db(images - _below(images, 5250.0)) < _db(images) - 25
+    assert b"".join(voice.stream(text, bright=brailab_voice.BRIGHT, time_scale=0.625)) == before
+    with pytest.raises(ValueError):
+        voice.begin(text, bright=3)
+

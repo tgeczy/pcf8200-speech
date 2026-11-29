@@ -35,6 +35,7 @@ typedef struct {
     pcf8200_core voiced, hiss;          /* the same core with one source each */
     double out_voiced[MAX_FRAME], out_hiss[MAX_FRAME];
     double block_hiss[2][BRAILAB_VOICE_BLOCK];
+    double block_voiced[2][BRAILAB_VOICE_BLOCK];    /* for the mirror images */
     double wide[BRAILAB_VOICE_BRIGHT_BLOCK];
 } bright_parts;
 
@@ -276,6 +277,7 @@ static int next_block(brailab_voice *v, int which)
             if (v->is_bright) {
                 bright_parts *b = v->bright;
                 memcpy(b->block_hiss[which] + n, b->out_hiss + v->frame_pos, (size_t)take * sizeof(double));
+                memcpy(b->block_voiced[which] + n, b->out_voiced + v->frame_pos, (size_t)take * sizeof(double));
             }
             v->frame_pos += take;
             n += take;
@@ -368,9 +370,11 @@ int brailab_voice_begin(brailab_voice *v, const uint8_t *text, int len, double p
     return 0;
 }
 
-int brailab_voice_bright(brailab_voice *v, int on)
+int brailab_voice_bright(brailab_voice *v, int voice)
 {
-    if (on && !v->bright) {
+    if (voice < BRAILAB_VOICE_ORIGINAL || voice > BRAILAB_VOICE_BRIGHT_IMAGES)
+        return -1;
+    if (voice && !v->bright) {
         bright_parts *b = (bright_parts *)calloc(1, sizeof *b);
         if (!b)
             return -1;
@@ -381,7 +385,7 @@ int brailab_voice_bright(brailab_voice *v, int on)
         }
         v->bright = b;
     }
-    v->want_bright = on != 0;
+    v->want_bright = voice;
     return 0;
 }
 
@@ -421,8 +425,11 @@ static int read_bright(brailab_voice *v, int16_t *pcm, int max)
             return -1;
         fade(v->block[v->held], n, v->first, next == 0);
         fade(b->block_hiss[v->held], n, v->first, next == 0);
+        fade(b->block_voiced[v->held], n, v->first, next == 0);
         v->first = 0;
-        got = pcf8200_bright_push(b->stage, v->block[v->held], b->block_hiss[v->held], n, b->wide);
+        got = pcf8200_bright_push(b->stage, v->block[v->held], b->block_hiss[v->held],
+                                  v->is_bright == BRAILAB_VOICE_BRIGHT_IMAGES ? b->block_voiced[v->held] : NULL,
+                                  n, b->wide);
         if (next == 0)
             got += pcf8200_bright_flush(b->stage, b->wide + got);
         v->held = !v->held;

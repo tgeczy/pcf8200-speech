@@ -152,6 +152,11 @@ in C makes it beside the voice). Earlier versions also added harmonics and breat
 Heard closely, those sat over the voice as a buzz, so they are gone; the module's docstring says
 what was tried and why it was dropped.
 
+There is a second mode, experimental. `bright.render(y, hiss, voiced=voiced)` also adds the
+voiced part's own mirror images above 5 kHz, the ones a D/A converter makes and the real box
+lets a little of through, with the slope measured on the box and turned up. It brightens the
+vowels, and it aliases: the images are not harmonics of the voice. Some ears will not have it.
+
 ## Credits & license
 
 The software model, and this library, are released under the MIT license (see
