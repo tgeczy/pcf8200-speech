@@ -1,4 +1,4 @@
-"""The bright stage's numbers: its filters, its tables and its mix.
+"""The bright stage's numbers: its filters and its mix.
 
     python pcf8200/csrc/gen_bright_tables.py           rewrite pcf8200_bright_tables.h from bright_tables.py
     python pcf8200/csrc/gen_bright_tables.py --check   exit 1 if the header is stale
@@ -29,15 +29,9 @@ TILT_HIGH, TILT_LOW = (3600.0, 4700.0), (2200.0, 3300.0)
 BAND_TAPS = 129
 FAST_MS = 8.0
 NOISE_TAPS = 383
-GAIN_STEP = 5.0
-SINE_BITS = 10
-PULSE_DEPTH = 0.8
 
-#: The mix chosen by ear over three listening rounds, 2026-11-29: harmonics falling 12 dB an octave and
-#: breath, each 6 dB over continuing the top of today's band (and the 4.3 and 2.9 dB the steady follower reads
-#: low by), and the hiss at 0.4 of continuing it.
-HARM = 2.0 * 10 ** (4.3 / 20.0)
-BREATH = 2.0 * 10 ** (2.9 / 20.0)
+#: The hiss band against continuing the hiss at the density it has at the top of today's band.  Chosen by ear,
+#: 2026-11-29: at 1.0 it was "way too sharp".
 HISS = 0.4
 
 
@@ -53,20 +47,11 @@ def top_fade(f):
                     0.5 + 0.5 * np.cos(np.pi * (f - TOP_LO) / (TOP_HI - TOP_LO))))
 
 
-def harmonic_gain(f):
-    """A harmonic at f against one just under 5 kHz: 12 dB an octave down, with a slight 1 kHz ripple."""
-    import numpy as np
-    ripple = 1.0 + 0.3 * np.cos(2 * np.pi * (f - 5500.0) / 1000.0)
-    ripple5 = 1.0 + 0.3 * math.cos(2 * math.pi * (5000.0 - 5500.0) / 1000.0)
-    return (5000.0 / np.maximum(f, 1.0)) ** 2 * ripple / ripple5 * xfade_up(f) * top_fade(f)
-
-
 def noise_shapes(f):
-    """The three noises' spectra: the voiced sounds' breath, and the hiss's two (sz; s and cs)."""
+    """The hiss's two spectra: level to 8 kHz then falling (sz), and falling from 5 kHz on (s, cs)."""
     import numpy as np
     g = xfade_up(f) * top_fade(f)
-    return {"NOISE_BREATH": g * (5000.0 / np.maximum(f, 5000.0)),
-            "NOISE_FLAT": g * np.where(f > 8000.0, (8000.0 / np.maximum(f, 1.0)) ** 2, 1.0),
+    return {"NOISE_FLAT": g * np.where(f > 8000.0, (8000.0 / np.maximum(f, 1.0)) ** 2, 1.0),
             "NOISE_FALL": g * (5000.0 / np.maximum(f, 5000.0)) ** 2}
 
 
@@ -86,7 +71,7 @@ def design():
     n, beta = kaiserord(80.0, (CROSS_HI - CROSS_LO) / (0.5 * RATE_IN * UP))
     n |= 1
     t["UP"] = firwin(n, 0.5 * (CROSS_LO + CROSS_HI), window=("kaiser", beta), fs=RATE_IN * UP) * UP
-    # the bands the followers listen in: a 4-pole Butterworth band-pass run both ways, as one FIR
+    # the bands the follower listens in: a 4-pole Butterworth band-pass run both ways, as one FIR
     nfft = 4096
     for name, (lo, hi) in (("BAND_SEAM", SEAM), ("BAND_HIGH", TILT_HIGH), ("BAND_LOW", TILT_LOW)):
         _, h = sosfreqz(butter(4, [lo, hi], "band", fs=RATE_IN, output="sos"),
@@ -101,12 +86,6 @@ def design():
     for name, shape in noise_shapes(f).items():
         scale = math.sqrt(3.0 * (RATE_OUT / 2.0) / np.mean(shape[ref] ** 2))
         t[name] = _sampled_fir(shape * scale, NOISE_TAPS, 6.0)
-    fg = CROSS_LO + GAIN_STEP * np.arange(int(round((TOP_HI - CROSS_LO) / GAIN_STEP)) + 1)
-    t["GAIN"] = harmonic_gain(fg)
-    size = 1 << SINE_BITS
-    t["SINE"] = np.sin(2 * np.pi * np.arange(size + 1) / size)
-    t["SINE"][size] = 0.0
-    t["SINE"][size // 2] = 0.0
     return {k: [float(v) for v in a] for k, a in t.items()}
 
 
@@ -116,18 +95,12 @@ def constants(t):
             ("STEP_IN", step_in), ("STEP_OUT", step_in * UP // DOWN), ("LATENCY_STEPS", 12),
             ("UP_TAPS", len(t["UP"])), ("UP_CENTRE", (len(t["UP"]) - 1) // 2),
             ("BAND_TAPS", BAND_TAPS), ("FAST_TAPS", len(t["FAST"])), ("NOISE_TAPS", NOISE_TAPS),
-            ("GAIN_SIZE", len(t["GAIN"])), ("SINE_BITS", SINE_BITS),
-            ("CROSS_LO", CROSS_LO), ("TOP_HI", TOP_HI), ("GAIN_PER_HZ", 1.0 / GAIN_STEP),
-            ("SEAM_WIDTH", SEAM[1] - SEAM[0]), ("MIN_PITCH", 20.0), ("MAX_PITCH", 20000.0),
+            ("SEAM_WIDTH", SEAM[1] - SEAM[0]),
             ("LIVE", 1e-14), ("TILT_OFFSET", 3.0), ("TILT_SPAN", 15.0),
-            ("RESTART_HALF", 50), ("RESTART_TOL", 0.02),
-            ("PULSE_DEPTH", PULSE_DEPTH), ("PULSE_NORM", 1.0 / math.sqrt(1.0 + 0.5 * PULSE_DEPTH ** 2)),
-            ("HARM", HARM), ("BREATH", BREATH), ("HISS", HISS),
-            ("SEED_BREATH", 0x2B8E1F35), ("SEED_HISS", 0x7A3C59D1)]
+            ("HISS", HISS), ("SEED_HISS", 0x7A3C59D1)]
 
 
-ARRAYS = ("UP", "BAND_SEAM", "BAND_HIGH", "BAND_LOW", "FAST", "NOISE_BREATH", "NOISE_FLAT", "NOISE_FALL",
-          "GAIN", "SINE")
+ARRAYS = ("UP", "BAND_SEAM", "BAND_HIGH", "BAND_LOW", "FAST", "NOISE_FLAT", "NOISE_FALL")
 
 
 def _wrap(values, indent):

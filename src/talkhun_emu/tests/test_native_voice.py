@@ -218,7 +218,8 @@ def test_a_long_run_of_blanks_is_not_a_spoken_comma(voice):
 #
 # The BraiLab PC voice was matched to the real box by ear, in a blind test, and stays as it is: the
 # tests above hold it to the older pipeline, byte for byte.  The bright voice is that voice at 48 kHz
-# with a new band above 5 kHz (pcf8200/bright.py), and below the crossover it has to BE that voice.
+# with its hiss carried on above 5 kHz (pcf8200/bright.py), and below the crossover it has to BE that
+# voice.
 
 BRIGHT_TEXTS = ["Szép csendes szombat este volt.",
                 "A sás között friss szél susogott, és hat kacsa úszott a vízen.",
@@ -265,7 +266,7 @@ def voice():
 @pytest.mark.parametrize("settings", BRIGHT_SETTINGS, ids=str)
 def test_the_bright_voice_is_the_voice_below_the_crossover(voice, settings):
     """Below 4 kHz the bright voice differs from the BraiLab PC voice by 70 dB less than the voice
-    itself (two roundings to 16 bits are part of that), and it does have a band above."""
+    itself (two roundings to 16 bits are part of that), and what it has above stays well under it."""
     for text in BRIGHT_TEXTS:
         classic, _ = _samples(voice, text, **settings)
         assert voice.rate == 10000
@@ -274,8 +275,7 @@ def test_the_bright_voice_is_the_voice_below_the_crossover(voice, settings):
         same = _upsampled(classic)
         assert len(bright_pcm) == len(same) == (24 * len(classic) + 4) // 5
         assert _db(_below(bright_pcm - same, 4000.0)) < _db(_below(same, 4000.0)) - 70, text
-        above = bright_pcm - _below(bright_pcm, 5250.0)
-        assert _db(bright_pcm) - 45 < _db(above) < _db(bright_pcm) - 20, text
+        assert _db(bright_pcm - _below(bright_pcm, 5250.0)) < _db(bright_pcm) - 20, text
 
 
 def test_the_bright_voice_leaves_the_voice_alone(voice):
@@ -336,45 +336,13 @@ def test_the_bright_voice_is_silent_where_the_voice_is(voice):
     assert deep >= 10, "one of the texts must have a silence longer than 30 ms"
 
 
-def _envelope(x, lo, hi, rate=48000):
-    """The power envelope of x between lo and hi hertz (the analytic signal, by its spectrum)."""
-    spectrum = np.fft.fft(x)
-    f = np.abs(np.fft.fftfreq(len(x), 1.0 / rate))
-    spectrum[(f < lo) | (f >= hi)] = 0.0
-    spectrum[len(x) // 2 + 1:] = 0.0
-    return np.abs(np.fft.ifft(2.0 * spectrum)) ** 2
-
-
-def test_the_new_band_pulses_on_the_voice_in_every_clause(voice):
-    """The harmonics and the breath pulse once a cycle of the voice, and belong on its own pulses.  Each
-    clause comes from a fresh core, which starts its cycle afresh: the stage is told where the voice stands
-    (it once counted for itself, and after the first clause was a tenth of a cycle out, which was heard as a
-    buzz over the vowels).  For every 30 ms of clean vowel: the lag of the new band's envelope behind the
-    voice's own in 3 to 4.7 kHz, as a part of the cycle.  In each clause it has to be near nothing."""
-    for text in ("Jó reggelt kívánok! A fényes hang most már a motorból szól.",
-                 "Zsuzsa hat friss zsemlét és egy csésze teát kért, aztán sietve hazament."):
-        classic, _ = _samples(voice, text, time_scale=0.625)
-        bright_pcm, _ = _samples(voice, text, bright=True, time_scale=0.625)
-        same = _upsampled(classic)
-        ev, ea = _envelope(same, 3000.0, 4700.0), _envelope(bright_pcm - same, 5250.0, 24000.0)
-        win = 1440
-        loud = np.sqrt(np.convolve(same ** 2, np.ones(win) / win, 'same'))
-        silent = np.abs(classic[:len(classic) // 50 * 50]).reshape(-1, 50).max(axis=1) == 0
-        gap = int(np.flatnonzero(silent)[len(np.flatnonzero(silent)) // 2]) * 240       # between the clauses
-        halves = ([], [])
-        for a in range(0, len(ev) - win, win):
-            x, y = ev[a:a + win] - ev[a:a + win].mean(), ea[a:a + win] - ea[a:a + win].mean()
-            if loud[a + win // 2] < 0.15 * loud.max() or ea[a:a + win].mean() < 0.05 * ea.mean():
-                continue
-            ac = np.correlate(x, x, 'full')[win - 1:]
-            period = 300 + int(np.argmax(ac[300:872]))          # 160 down to 55 Hz
-            if ac[period] < 0.4 * ac[0]:
-                continue                                        # not a clean vowel
-            lags = np.arange(-win + 1, win)
-            sel = (lags >= -(period // 2)) & (lags < period - period // 2)
-            lag = lags[sel][np.argmax(np.correlate(y, x, 'full')[sel])]
-            halves[a > gap].append(lag / period)
-        for part in halves:
-            assert len(part) >= 5, "each clause must have vowels to measure"
-            assert abs(float(np.median(part))) < 0.05, (text, np.round(part, 2))
-
+def test_the_bright_voice_adds_nothing_on_the_vowels(voice):
+    """What the listening rounds settled.  Harmonics, breath, the voice's own band moved up: whatever was
+    added on the vowels sat over the voice as a buzz or a rattle, and with nothing added it was clean.  So
+    in a text with no hiss in it at all (vowels, nasals and l: the frames never turn the hiss source on)
+    the bright voice has nothing above the crossover, 60 dB under the voice, while a text full of s and sz
+    has a band there."""
+    plain, _ = _samples(voice, "mama, lombon a lila alma", bright=True, time_scale=0.625)
+    assert _db(plain - _below(plain, 5250.0)) < _db(plain) - 60
+    hissy, _ = _samples(voice, "Szép csendes szombat este, száz szál sás.", bright=True, time_scale=0.625)
+    assert _db(hissy) - 40 < _db(hissy - _below(hissy, 5250.0)) < _db(hissy) - 15

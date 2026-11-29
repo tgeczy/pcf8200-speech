@@ -136,22 +136,21 @@ ask for any output rate and it band-limit-resamples.
 ## The bright stage
 
 The chip stops at 5 kHz, and so does this model of it. `bright.py` (and `csrc/pcf8200_bright.c`,
-the same arithmetic a block at a time) takes the 10 kHz voice and gives a 48 kHz one with a new
-band above 5 kHz: harmonics of the same pitch, breath for the voiced sounds, and hiss for the
-hiss, each scaled from the top of the voice's own band and following it in time. Below about
-4.75 kHz what comes out is what went in, upsampled and otherwise untouched; the tests hold it to
-that. It is not the chip, and it is not on unless you ask for it:
+the same arithmetic a block at a time) takes the 10 kHz voice and gives a 48 kHz one in which the
+hiss (s, sz, cs, the bursts) carries on above 5 kHz, scaled from the hiss at the top of the
+voice's own band and following it in time. Below about 4.75 kHz what comes out is what went in,
+upsampled and otherwise untouched, and the vowels get nothing added at all; the tests hold it to
+both. It is not the chip, and it is not on unless you ask for it:
 
 ```python
 from pcf8200 import bright
-wide = bright.render(y, voiced, hiss, pitch, phase)    # all five at 10 kHz; 48 kHz out
+wide = bright.render(y, hiss)    # both at 10 kHz; 48 kHz out
 ```
 
-`voiced` and `hiss` are the same utterance from the same core with one source at a time, `pitch`
-is in hertz, and `phase` is where the voiced source stands in its cycle, from 0 up to 1
-(`pcf8200_run_split` in C makes all of these at once). The cycle keeps the new band's pulses on
-the voice's own; leave it out only when one source runs unbroken through the utterance. The
-module's docstring says what each part is and why it is the way it is.
+`hiss` is the same utterance from the same core with the hiss source alone (`pcf8200_run_split`
+in C makes it beside the voice). Earlier versions also added harmonics and breath to the vowels.
+Heard closely, those sat over the voice as a buzz, so they are gone; the module's docstring says
+what was tried and why it was dropped.
 
 ## Credits & license
 

@@ -44,8 +44,9 @@ TALKHUN_API int brailab_voice_begin(brailab_voice *v, const uint8_t *text, int l
 
 /* The voice of the utterances begun from now on: 0 the BraiLab PC's own, at 10 kHz, and 1 the
  * bright one, at 48 kHz.  The bright voice is the same voice below about 4.75 kHz, sample for
- * sample but for the rate, with a new band above (pcf8200_bright.h).  An utterance already begun
- * keeps the voice it began with.  Returns 0, or -1 when there is no memory. */
+ * sample but for the rate, with its hiss (s, sz, cs, the bursts) carried on above; its vowels are
+ * the BraiLab PC's (pcf8200_bright.h).  An utterance already begun keeps the voice it began with.
+ * Returns 0, or -1 when there is no memory. */
 TALKHUN_API int brailab_voice_bright(brailab_voice *v, int on);
 
 /* The sample rate of the utterance begun last: 10000, or 48000 when it is bright. */
