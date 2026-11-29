@@ -104,70 +104,124 @@ static double soft_knee(double v, double knee)
     return v < 0.0 ? -a : a;
 }
 
+/* The two sources' next sample.  Both run on every sample, whichever one is heard. */
+static void excite(pcf8200_core *c, double pitch, double fade_width, double noise_scale,
+                   double *voice, double *hiss)
+{
+    const pcf8200_params *q = &c->p;
+    /* no floor and no ceiling; a negative pitch sounds as the positive one */
+    /* a pitch that is not a number (NaN, infinite) is silence for that sample: the phase
+     * is a running sum, and one NaN in it was every sample after it (#43) */
+    double p = isfinite(pitch) ? fabs(pitch) : 0.0, src, noise, wrapped;
+    int i;
+
+    c->phase += p / q->rate;
+    wrapped = c->phase - floor(c->phase);
+    src = voiced_source(wrapped, p, fade_width, q->clean_from_hz, q->clean_to_hz);
+    if (q->source_tilt_hz != 0.0) {
+        c->ty = (1.0 - c->tilt) * src + c->tilt * c->ty;
+        src = c->ty;
+    }
+    noise = next_noise(c, noise_scale, q->noise_gain);
+    for (i = 0; i < c->nn; i++) {
+        c->nz[i] = (1.0 - c->na[i]) * noise + c->na[i] * c->nz[i];
+        noise = c->nz[i];
+    }
+    *voice = src;
+    *hiss = noise;
+}
+
+/* The formants' coefficients for sample s: two a formant. */
+static void formants(const pcf8200_core *c, const double *fc, const double *bw, int n, int s, double *k)
+{
+    const double rate = c->p.rate;
+    int i;
+    for (i = 0; i < c->nf; i++) {
+        double bc = exp(-PI * bw[i * n + s] / rate);
+        double fcos = 2.0 * cos(2.0 * PI * fc[i * n + s] / rate);
+        k[2 * i] = bc * fcos;
+        k[2 * i + 1] = -(bc * bc);
+    }
+}
+
+/* One sample of excitation through a core's filters: the formants, the low-pass, the high-pass,
+ * the gain and the knee. */
+static double filters(pcf8200_core *c, double v, const double *k)
+{
+    const pcf8200_params *q = &c->p;
+    const double *l = q->lp_sos;
+    int i;
+
+    for (i = 0; i < c->nf; i++) {
+        double yn = v + k[2 * i] * c->y1[i] + k[2 * i + 1] * c->y2[i];
+        c->y2[i] = c->y1[i];
+        c->y1[i] = yn;
+        v = yn;
+    }
+
+    if (q->lowpass != 0.0) {
+        double o = l[0] * v + c->lz[0];
+        c->lz[0] = l[1] * v - l[3] * o + c->lz[1];
+        c->lz[1] = l[2] * v - l[4] * o;
+        v = l[5] * o + c->lz[2];
+        c->lz[2] = l[6] * o - l[8] * v + c->lz[3];
+        c->lz[3] = l[7] * o - l[9] * v;
+    }
+
+    if (q->highpass_hz != 0.0) {
+        const double ha = c->ha;
+        c->hy[0] = ha * (c->hy[0] + v - c->hx[0]);
+        c->hx[0] = v;
+        c->hy[1] = ha * (c->hy[1] + c->hy[0] - c->hx[1]);
+        c->hx[1] = c->hy[0];
+        c->hy[2] = ha * (c->hy[2] + c->hy[1] - c->hx[2]);
+        c->hx[2] = c->hy[1];
+        v = c->hy[2];
+    }
+
+    return soft_knee(v * q->gain, q->knee);
+}
+
 void pcf8200_run(pcf8200_core *c, const double *voice_amp, const double *noise_amp,
                  const double *pitch, const double *fc, const double *bw,
                  int n, double *out)
 {
-    const pcf8200_params *q = &c->p;
-    const double rate = q->rate;
-    const double fade_width = rate * 0.5 * q->harmonic_fade;
-    const double noise_scale = 2.0 * q->noise_gain / 4294967296.0;
-    const double *l = q->lp_sos;
-    const int nf = c->nf;
+    const double fade_width = c->p.rate * 0.5 * c->p.harmonic_fade;
+    const double noise_scale = 2.0 * c->p.noise_gain / 4294967296.0;
+    int s;
+
+    for (s = 0; s < n; s++) {
+        double src, noise, k[2 * PCF8200_MAX_FORMANTS];
+        excite(c, pitch[s], fade_width, noise_scale, &src, &noise);
+        formants(c, fc, bw, n, s, k);
+        out[s] = filters(c, src * voice_amp[s] + noise * noise_amp[s], k);
+    }
+}
+
+void pcf8200_run_split(pcf8200_core *c, pcf8200_core *voiced, pcf8200_core *hiss,
+                       const double *voice_amp, const double *noise_amp, const double *pitch,
+                       const double *fc, const double *bw, int n,
+                       double *out, double *out_voiced, double *out_hiss)
+{
+    const double fade_width = c->p.rate * 0.5 * c->p.harmonic_fade;
+    const double noise_scale = 2.0 * c->p.noise_gain / 4294967296.0;
     int s, i;
 
     for (s = 0; s < n; s++) {
-        /* no floor and no ceiling; a negative pitch sounds as the positive one */
-        /* a pitch that is not a number (NaN, infinite) is silence for that sample: the phase
-         * is a running sum, and one NaN in it was every sample after it (#43) */
-        double p = isfinite(pitch[s]) ? fabs(pitch[s]) : 0.0, src, noise, wrapped, v;
-
-        /* both sources run on every sample, whichever one is heard */
-        c->phase += p / rate;
-        wrapped = c->phase - floor(c->phase);
-        src = voiced_source(wrapped, p, fade_width, q->clean_from_hz, q->clean_to_hz);
-        if (q->source_tilt_hz != 0.0) {
-            c->ty = (1.0 - c->tilt) * src + c->tilt * c->ty;
-            src = c->ty;
-        }
-        noise = next_noise(c, noise_scale, q->noise_gain);
-        for (i = 0; i < c->nn; i++) {
-            c->nz[i] = (1.0 - c->na[i]) * noise + c->na[i] * c->nz[i];
-            noise = c->nz[i];
-        }
-        v = src * voice_amp[s] + noise * noise_amp[s];
-
-        for (i = 0; i < nf; i++) {
-            double bc = exp(-PI * bw[i * n + s] / rate);
-            double fcos = 2.0 * cos(2.0 * PI * fc[i * n + s] / rate);
-            double yn = v + (bc * fcos) * c->y1[i] + (-(bc * bc)) * c->y2[i];
-            c->y2[i] = c->y1[i];
-            c->y1[i] = yn;
-            v = yn;
-        }
-
-        if (q->lowpass != 0.0) {
-            double o = l[0] * v + c->lz[0];
-            c->lz[0] = l[1] * v - l[3] * o + c->lz[1];
-            c->lz[1] = l[2] * v - l[4] * o;
-            v = l[5] * o + c->lz[2];
-            c->lz[2] = l[6] * o - l[8] * v + c->lz[3];
-            c->lz[3] = l[7] * o - l[9] * v;
-        }
-
-        if (q->highpass_hz != 0.0) {
-            const double ha = c->ha;
-            c->hy[0] = ha * (c->hy[0] + v - c->hx[0]);
-            c->hx[0] = v;
-            c->hy[1] = ha * (c->hy[1] + c->hy[0] - c->hx[1]);
-            c->hx[1] = c->hy[0];
-            c->hy[2] = ha * (c->hy[2] + c->hy[1] - c->hx[2]);
-            c->hx[2] = c->hy[1];
-            v = c->hy[2];
-        }
-
-        out[s] = soft_knee(v * q->gain, q->knee);
+        double src, noise, k[2 * PCF8200_MAX_FORMANTS];
+        excite(c, pitch[s], fade_width, noise_scale, &src, &noise);
+        formants(c, fc, bw, n, s, k);
+        out[s] = filters(c, src * voice_amp[s] + noise * noise_amp[s], k);
+        /* written as pcf8200_run would meet them, the other source at an amplitude of zero */
+        out_voiced[s] = filters(voiced, src * voice_amp[s] + noise * 0.0, k);
+        out_hiss[s] = filters(hiss, src * 0.0 + noise * noise_amp[s], k);
     }
+    /* the sources are c's; the other two are left where their own would stand */
+    voiced->phase = hiss->phase = c->phase;
+    voiced->ty = hiss->ty = c->ty;
+    voiced->noise = hiss->noise = c->noise;
+    for (i = 0; i < c->nn; i++)
+        voiced->nz[i] = hiss->nz[i] = c->nz[i];
 }
 
 /* ---- frames ------------------------------------------------------------ */

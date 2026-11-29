@@ -212,3 +212,125 @@ def test_a_long_run_of_blanks_is_not_a_spoken_comma(voice):
     rate = brailab_voice.RATE
     assert abs(pcm_len(voice, " " * 450 + "alma.") - pcm_len(voice, "alma.")) < 0.15 * rate * 2
     assert abs(pcm_len(voice, "1 " + " " * 250 + "alma.") - pcm_len(voice, "1 alma.")) < 0.15 * rate * 2
+
+
+# ---- the bright voice ---------------------------------------------------------
+#
+# The BraiLab PC voice was matched to the real box by ear, in a blind test, and stays as it is: the
+# tests above hold it to the older pipeline, byte for byte.  The bright voice is that voice at 48 kHz
+# with a new band above 5 kHz (pcf8200/bright.py), and below the crossover it has to BE that voice.
+
+BRIGHT_TEXTS = ["Szép csendes szombat este volt.",
+                "A sás között friss szél susogott, és hat kacsa úszott a vízen.",
+                "Ez egy mondat; és ez egy másik: vége!",
+                "Zsuzsa csütörtökön friss zsemlét és sajtot vásárolt a piacon."]
+BRIGHT_SETTINGS = [dict(time_scale=0.625), dict(time_scale=0.35, pitch=2.0 ** 0.5, gain=1.25),
+                   dict(time_scale=0.9, pitch=2.0 ** -0.5), dict(time_scale=0.625, furcsa=True),
+                   dict(time_scale=0.5, intonation=False)]
+
+
+def _samples(voice, text, **settings):
+    reads = [np.frombuffer(b, '<i2') for b in voice.stream(text, **settings)]
+    return (np.concatenate(reads) if reads else np.zeros(0, '<i2')).astype(float), [len(r) for r in reads]
+
+
+def _upsampled(pcm):
+    """The 10 kHz voice between its samples at 48 kHz, with nothing added, and not by the stage's own
+    filter: the spectrum with zeros put above it."""
+    n = -(-len(pcm) // 5) * 5
+    spectrum = np.fft.rfft(pcm, n)
+    wide = np.zeros(n * 24 // 5 // 2 + 1, complex)
+    wide[:len(spectrum)] = spectrum
+    return np.fft.irfft(wide, n * 24 // 5)[:(24 * len(pcm) + 4) // 5] * 4.8
+
+
+def _below(x, hz, rate=48000):
+    spectrum = np.fft.rfft(x)
+    spectrum[np.fft.rfftfreq(len(x), 1.0 / rate) >= hz] = 0.0
+    return np.fft.irfft(spectrum, len(x))
+
+
+def _db(x):
+    return 10 * np.log10(np.mean(np.square(x)) + 1e-300)
+
+
+@pytest.fixture(scope="module")
+def voice():
+    with open(COM, 'rb') as f:
+        v = brailab_voice.Voice(f.read())
+    yield v
+    v.close()
+
+
+@pytest.mark.parametrize("settings", BRIGHT_SETTINGS, ids=str)
+def test_the_bright_voice_is_the_voice_below_the_crossover(voice, settings):
+    """Below 4 kHz the bright voice differs from the BraiLab PC voice by 70 dB less than the voice
+    itself (two roundings to 16 bits are part of that), and it does have a band above."""
+    for text in BRIGHT_TEXTS:
+        classic, _ = _samples(voice, text, **settings)
+        assert voice.rate == 10000
+        bright_pcm, _ = _samples(voice, text, bright=True, **settings)
+        assert voice.rate == 48000
+        same = _upsampled(classic)
+        assert len(bright_pcm) == len(same) == (24 * len(classic) + 4) // 5
+        assert _db(_below(bright_pcm - same, 4000.0)) < _db(_below(same, 4000.0)) - 70, text
+        above = bright_pcm - _below(bright_pcm, 5250.0)
+        assert _db(bright_pcm) - 45 < _db(above) < _db(bright_pcm) - 20, text
+
+
+def test_the_bright_voice_leaves_the_voice_alone(voice):
+    """An engine that has spoken brightly gives the BraiLab PC voice as one that never has."""
+    with open(COM, 'rb') as f:
+        fresh = brailab_voice.Voice(f.read())
+    try:
+        for text in TEXTS[:8]:
+            list(voice.stream(text, bright=True, time_scale=0.625))
+            assert b"".join(voice.stream(text, time_scale=0.625)) == b"".join(fresh.stream(text, time_scale=0.625))
+            assert voice.rate == fresh.rate == 10000
+    finally:
+        fresh.close()
+
+
+@pytest.mark.parametrize("text", ["a", "A", "sz", "5", "igen", "...", " , ", "", "a,b,c"])
+def test_a_short_bright_utterance_is_whole(voice, text):
+    """The stage looks 60 ms ahead: a letter, shorter than that, still comes out at its full length."""
+    for time_scale in (0.35, 0.625, 1.0):
+        classic, _ = _samples(voice, text, time_scale=time_scale)
+        bright_pcm, reads = _samples(voice, text, bright=True, time_scale=time_scale)
+        assert len(bright_pcm) == (24 * len(classic) + 4) // 5
+        assert all(0 < r <= brailab_voice.BRIGHT_BLOCK for r in reads)
+        if len(classic):
+            assert np.abs(bright_pcm).max() > 0.5 * np.abs(classic).max()
+
+
+def test_an_abandoned_bright_utterance_leaves_nothing_behind(voice):
+    """begin drops an unfinished utterance, and what the stage held of it."""
+    text = BRIGHT_TEXTS[1]
+    whole = b"".join(voice.stream(text, bright=True, time_scale=0.625))
+    voice.begin(BRIGHT_TEXTS[3], bright=True, time_scale=0.625)
+    voice.read()
+    assert b"".join(voice.stream(text, bright=True, time_scale=0.625)) == whole
+
+
+def test_the_bright_voice_is_silent_where_the_voice_is(voice):
+    """Each clause is rendered from a fresh core and the stage runs on through them.  Wherever the
+    BraiLab PC voice is digital silence for 5 ms, between clauses and between sentences, the bright
+    voice is 54 dB or more under the voice's peak (in a gap of 10 ms the new band is still dying
+    away), and 30 ms into a silence it is gone, to two steps of the 16 bits: no click at a join,
+    nothing left ringing."""
+    deep = 0
+    for text in ("Egy. Kettő. Három, négy, öt; hat!", "Jó napot! Mennyi az idő? Fél öt.", BRIGHT_TEXTS[1]):
+        classic, _ = _samples(voice, text, time_scale=0.625)
+        bright_pcm, _ = _samples(voice, text, bright=True, time_scale=0.625)
+        steps = len(classic) // 50
+        silent = np.abs(classic[:steps * 50]).reshape(-1, 50).max(axis=1) == 0
+        loudest = np.abs(bright_pcm[:steps * 240]).reshape(-1, 240).max(axis=1)
+        assert silent.sum() >= 4, "the text must have gaps"
+        assert loudest[silent].max() <= np.abs(classic).max() / 500.0, text
+        run = np.zeros(steps, int)                      # how long the silence has lasted at each step
+        for i in range(steps):
+            run[i] = (run[i - 1] + 1 if i else 1) if silent[i] else 0
+        if (run > 6).any():
+            deep += int((run > 6).sum())
+            assert loudest[run > 6].max() <= 2, text
+    assert deep >= 10, "one of the texts must have a silence longer than 30 ms"

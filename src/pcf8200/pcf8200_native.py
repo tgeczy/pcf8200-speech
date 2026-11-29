@@ -95,6 +95,17 @@ def load():
         lib.pcf8200_tracker_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, _c_double_p,
                                               _c_double_p, _c_double_p, _c_double_p, _c_double_p,
                                               ctypes.c_int]
+        lib.pcf8200_run_split.argtypes = [ctypes.c_void_p] * 3 + [_c_double_p] * 5 + [ctypes.c_int] \
+            + [_c_double_p] * 3
+        lib.pcf8200_run_split.restype = None
+        lib.pcf8200_bright_create.restype = ctypes.c_void_p
+        lib.pcf8200_bright_destroy.argtypes = [ctypes.c_void_p]
+        lib.pcf8200_bright_destroy.restype = None
+        lib.pcf8200_bright_reset.argtypes = [ctypes.c_void_p]
+        lib.pcf8200_bright_reset.restype = None
+        lib.pcf8200_bright_push.argtypes = [ctypes.c_void_p, _c_double_p, _c_double_p, _c_double_p,
+                                            _c_double_p, ctypes.c_int, _c_double_p]
+        lib.pcf8200_bright_flush.argtypes = [ctypes.c_void_p, _c_double_p]
         _lib = lib
     return _lib
 
@@ -179,3 +190,62 @@ class NativeCore:
         self.lib.pcf8200_run(self._state, _doubles(amp), _doubles(noise_amp), _doubles(pitch),
                              _doubles(fc), _doubles(bw), n, _doubles(out))
         return out
+
+
+def run_split(c, voiced, hiss, amp, pitch, fc, bw, noise_amp):
+    """c.run(amp, pitch, None, fc, bw, noise_amp), and what each source gives alone, from three
+    NativeCores made alike: (the audio, the voiced part, the hiss).  csrc/pcf8200.h, pcf8200_run_split."""
+    n = len(amp)
+    amp, noise_amp, pitch, fc, bw = (np.ascontiguousarray(a, dtype=float) for a in (amp, noise_amp, pitch, fc, bw))
+    out, out_voiced, out_hiss = np.empty(n), np.empty(n), np.empty(n)
+    if n:
+        c.lib.pcf8200_run_split(c._state, voiced._state, hiss._state, _doubles(amp), _doubles(noise_amp),
+                                _doubles(pitch), _doubles(fc), _doubles(bw), n, _doubles(out),
+                                _doubles(out_voiced), _doubles(out_hiss))
+    return out, out_voiced, out_hiss
+
+
+class NativeBright:
+    """The bright stage in C (csrc/pcf8200_bright.c): bright.render, a block at a time."""
+
+    FLUSH_ROOM = 13 * 240
+
+    def __init__(self):
+        self.lib = load()
+        if self.lib is None:
+            raise OSError("no native library at " + _lib_path())
+        self._state = self.lib.pcf8200_bright_create()
+        if not self._state:
+            raise MemoryError("pcf8200_bright_create")
+
+    def __del__(self):
+        if getattr(self, "_state", None):
+            self.lib.pcf8200_bright_destroy(self._state)
+            self._state = None
+
+    def reset(self):
+        self.lib.pcf8200_bright_reset(self._state)
+
+    def push(self, y, voiced, hiss, pitch):
+        """The next samples of the utterance, at 10 kHz; what is ready, at 48 kHz."""
+        y, voiced, hiss, pitch = (np.ascontiguousarray(a, dtype=float) for a in (y, voiced, hiss, pitch))
+        n = len(y)
+        if not (len(voiced) == len(hiss) == len(pitch) == n):
+            raise ValueError("the four inputs are one length")
+        out = np.empty((n + 49) // 50 * 240)
+        got = self.lib.pcf8200_bright_push(self._state, _doubles(y), _doubles(voiced), _doubles(hiss),
+                                           _doubles(pitch), n, _doubles(out))
+        return out[:got]
+
+    def flush(self):
+        """The rest of the utterance; the stage is then ready for the next."""
+        out = np.empty(self.FLUSH_ROOM)
+        return out[:self.lib.pcf8200_bright_flush(self._state, _doubles(out))]
+
+    def render(self, y, voiced, hiss, pitch, block=None):
+        """One utterance, pushed `block` samples at a time (all at once when None)."""
+        n = len(y)
+        block = block or max(n, 1)
+        out = [self.push(y[i:i + block], voiced[i:i + block], hiss[i:i + block], pitch[i:i + block])
+               for i in range(0, n, block)]
+        return np.concatenate(out + [self.flush()])

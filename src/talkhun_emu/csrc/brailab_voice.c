@@ -4,6 +4,12 @@
  * own intonation units are the only safe places to split, since each one carries its
  * own contour.  Fades go only at the very start and end of an utterance, never between
  * blocks or clauses, so one block is held back to know which is the last.
+ *
+ * The bright voice is that same audio put through pcf8200_bright.  The stage wants the voiced
+ * part and the hiss alone as well, so two more cores are run beside the first, each given one of
+ * its sources (pcf8200_run_split); the voice itself is the first core's, as it always was.  The stage runs
+ * on through the clauses of an utterance, and the fades are made before it, at 10 kHz, so what it
+ * upsamples is exactly what the BraiLab PC voice plays.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -11,6 +17,7 @@
 
 #include "brailab_voice.h"
 #include "pcf8200.h"
+#include "pcf8200_bright.h"
 #include "pcf8200_tables.h"
 
 #define MAX_FRAME (2 * PCF8200_MAX_FRAME_SAMPLES)
@@ -18,6 +25,19 @@
 #define OUT_SCALE 20000.0
 #define FADE_SAMPLES 40
 #define HALF_PI 1.5707963267948966
+
+typedef char bright_block_fits[BRAILAB_VOICE_BRIGHT_BLOCK == PCF8200_BRIGHT_ROOM(BRAILAB_VOICE_BLOCK)
+                               + PCF8200_BRIGHT_FLUSH_ROOM ? 1 : -1];
+
+/* What only the bright voice needs: made when it is first asked for. */
+typedef struct {
+    pcf8200_bright *stage;
+    pcf8200_core voiced, hiss;          /* the same core with one source each */
+    double out_voiced[MAX_FRAME], out_hiss[MAX_FRAME];
+    double block_voiced[2][BRAILAB_VOICE_BLOCK], block_hiss[2][BRAILAB_VOICE_BLOCK];
+    double block_pitch[2][BRAILAB_VOICE_BLOCK];
+    double wide[BRAILAB_VOICE_BRIGHT_BLOCK];
+} bright_parts;
 
 struct brailab_voice {
     talkhun *engine;
@@ -42,6 +62,9 @@ struct brailab_voice {
     double block[2][BRAILAB_VOICE_BLOCK];
     int held, held_len;         /* the block waiting for its successor */
     int first;
+
+    bright_parts *bright;       /* NULL until the bright voice is asked for */
+    int want_bright, is_bright; /* for the next utterance, and for this one */
 };
 
 static int is_delimiter(uint8_t c)
@@ -188,6 +211,10 @@ static int next_clause(brailab_voice *v)
         pcf8200_tracker_init(&v->tracker, &v->params, female, 0, v->flat_pitch, v->time_scale,
                              START_PITCH_BYTE);
         pcf8200_init(&v->core, v->tracker.nf, &v->params);
+        if (v->is_bright) {
+            pcf8200_init(&v->bright->voiced, v->tracker.nf, &v->params);
+            pcf8200_init(&v->bright->hiss, v->tracker.nf, &v->params);
+        }
         v->item = 0;
         v->in_clause = 1;
         v->frame_len = v->frame_pos = 0;
@@ -217,7 +244,11 @@ static int next_frame(brailab_voice *v)
                 memmove(v->fc + i * n, v->fc + i * MAX_FRAME, (size_t)n * sizeof(double));
                 memmove(v->bw + i * n, v->bw + i * MAX_FRAME, (size_t)n * sizeof(double));
             }
-            pcf8200_run(&v->core, v->amp, v->noise_amp, v->hz, v->fc, v->bw, n, v->out);
+            if (v->is_bright)
+                pcf8200_run_split(&v->core, &v->bright->voiced, &v->bright->hiss, v->amp, v->noise_amp,
+                                  v->hz, v->fc, v->bw, n, v->out, v->bright->out_voiced, v->bright->out_hiss);
+            else
+                pcf8200_run(&v->core, v->amp, v->noise_amp, v->hz, v->fc, v->bw, n, v->out);
             v->frame_len = n;
             v->frame_pos = 0;
             return 1;
@@ -226,9 +257,11 @@ static int next_frame(brailab_voice *v)
     return 0;
 }
 
-/* The next block: full, or what ends a clause.  0 when the utterance is out. */
-static int next_block(brailab_voice *v, double *out)
+/* The next block, into block[which] (and the bright voice's three beside it): full, or what
+ * ends a clause.  0 when the utterance is out. */
+static int next_block(brailab_voice *v, int which)
 {
+    double *out = v->block[which];
     for (;;) {
         int n = 0;
         while (v->in_clause && n < BRAILAB_VOICE_BLOCK) {
@@ -241,6 +274,12 @@ static int next_block(brailab_voice *v, double *out)
             if (take > BRAILAB_VOICE_BLOCK - n)
                 take = BRAILAB_VOICE_BLOCK - n;
             memcpy(out + n, v->out + v->frame_pos, (size_t)take * sizeof(double));
+            if (v->is_bright) {
+                bright_parts *b = v->bright;
+                memcpy(b->block_voiced[which] + n, b->out_voiced + v->frame_pos, (size_t)take * sizeof(double));
+                memcpy(b->block_hiss[which] + n, b->out_hiss + v->frame_pos, (size_t)take * sizeof(double));
+                memcpy(b->block_pitch[which] + n, v->hz + v->frame_pos, (size_t)take * sizeof(double));
+            }
             v->frame_pos += take;
             n += take;
         }
@@ -287,6 +326,10 @@ void brailab_voice_destroy(brailab_voice *v)
     if (!v)
         return;
     talkhun_destroy(v->engine);
+    if (v->bright) {
+        pcf8200_bright_destroy(v->bright->stage);
+        free(v->bright);
+    }
     free(v->text);
     free(v->clause);
     free(v);
@@ -322,35 +365,103 @@ int brailab_voice_begin(brailab_voice *v, const uint8_t *text, int len, double p
     v->held = 0;
     v->held_len = 0;
     v->first = 1;
+    v->is_bright = v->want_bright;
+    if (v->bright)
+        pcf8200_bright_reset(v->bright->stage);     /* an unfinished utterance leaves its tail there */
     return 0;
 }
 
-int brailab_voice_read(brailab_voice *v, int16_t *pcm, int max)
+int brailab_voice_bright(brailab_voice *v, int on)
 {
-    const double scale = OUT_SCALE * v->gain;
-    double *x;
-    int n, next, i;
+    if (on && !v->bright) {
+        bright_parts *b = (bright_parts *)calloc(1, sizeof *b);
+        if (!b)
+            return -1;
+        b->stage = pcf8200_bright_create();
+        if (!b->stage) {
+            free(b);
+            return -1;
+        }
+        v->bright = b;
+    }
+    v->want_bright = on != 0;
+    return 0;
+}
 
-    if (max < BRAILAB_VOICE_BLOCK)
-        return -1;
-    if (!v->held_len)
-        v->held_len = next_block(v, v->block[v->held]);
-    if (v->failed)
-        return -1;
-    n = v->held_len;
-    if (!n)
-        return 0;
-    next = next_block(v, v->block[!v->held]);
-    if (v->failed)
-        return -1;
-    x = v->block[v->held];
-    fade(x, n, v->first, next == 0);
-    v->first = 0;
+int brailab_voice_rate(const brailab_voice *v)
+{
+    return v->is_bright ? PCF8200_BRIGHT_RATE : (int)v->params.rate;
+}
+
+static void to_pcm(const double *x, int n, double scale, int16_t *pcm)
+{
+    int i;
     for (i = 0; i < n; i++) {
         double y = x[i] * scale;
         y = y < -32767.0 ? -32767.0 : y > 32767.0 ? 32767.0 : y;
         pcm[i] = (int16_t)y;
     }
+}
+
+/* brailab_voice_read for the bright voice.  The stage is 60 ms behind what it is given, so a
+ * block may give nothing yet: this goes on until something comes out or the utterance is over. */
+static int read_bright(brailab_voice *v, int16_t *pcm, int max)
+{
+    bright_parts *b = v->bright;
+    if (max < BRAILAB_VOICE_BRIGHT_BLOCK)
+        return -1;
+    for (;;) {
+        int n, next, got;
+        if (!v->held_len)
+            v->held_len = next_block(v, v->held);
+        if (v->failed)
+            return -1;
+        n = v->held_len;
+        if (!n)
+            return 0;
+        next = next_block(v, !v->held);
+        if (v->failed)
+            return -1;
+        fade(v->block[v->held], n, v->first, next == 0);
+        fade(b->block_voiced[v->held], n, v->first, next == 0);
+        fade(b->block_hiss[v->held], n, v->first, next == 0);
+        v->first = 0;
+        got = pcf8200_bright_push(b->stage, v->block[v->held], b->block_voiced[v->held],
+                                  b->block_hiss[v->held], b->block_pitch[v->held], n, b->wide);
+        if (next == 0)
+            got += pcf8200_bright_flush(b->stage, b->wide + got);
+        v->held = !v->held;
+        v->held_len = next;
+        if (got) {
+            to_pcm(b->wide, got, OUT_SCALE * v->gain, pcm);
+            return got;
+        }
+    }
+}
+
+int brailab_voice_read(brailab_voice *v, int16_t *pcm, int max)
+{
+    double *x;
+    int n, next;
+
+    if (v->is_bright)
+        return read_bright(v, pcm, max);
+    if (max < BRAILAB_VOICE_BLOCK)
+        return -1;
+    if (!v->held_len)
+        v->held_len = next_block(v, v->held);
+    if (v->failed)
+        return -1;
+    n = v->held_len;
+    if (!n)
+        return 0;
+    next = next_block(v, !v->held);
+    if (v->failed)
+        return -1;
+    x = v->block[v->held];
+    fade(x, n, v->first, next == 0);
+    v->first = 0;
+    to_pcm(x, n, OUT_SCALE * v->gain, pcm);
     v->held = !v->held;
     v->held_len = next;
     return n;

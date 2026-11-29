@@ -59,16 +59,18 @@ def audit(bindir, env, dll, fmt):
 
 
 def build_c_library(source, bin_root, name, cflags=C99, only=None):
-    """One C file into <bin_root>/<arch>/<name>.dll for both Windows toolchains, or lib<name>.so on Linux."""
+    """One C file, or a list of them, into <bin_root>/<arch>/<name>.dll for both Windows toolchains, or
+    lib<name>.so on Linux."""
+    sources = [source] if isinstance(source, str) else list(source)
     if os.name == "nt":
         for arch, bindir, env, extra, fmt in windows_toolchains(only):
             out = os.path.join(out_dir(bin_root, arch), name + ".dll")
             subprocess.run([os.path.join(bindir, "gcc.exe")] + cflags + extra
-                           + ["-shared", "-static", "-static-libgcc", "-s", "-o", out, source],
+                           + ["-shared", "-static", "-static-libgcc", "-s", "-o", out] + sources,
                            check=True, env=env)
             audit(bindir, env, out, fmt)
     else:
         out = os.path.join(out_dir(bin_root), "lib%s.so" % name)
-        subprocess.run([os.environ.get("CC", "cc")] + cflags + ["-shared", "-fPIC", "-o", out, source, "-lm"],
+        subprocess.run([os.environ.get("CC", "cc")] + cflags + ["-shared", "-fPIC", "-o", out] + sources + ["-lm"],
                        check=True)
         print("%s: %d bytes" % (out, os.path.getsize(out)))

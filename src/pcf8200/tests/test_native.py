@@ -87,6 +87,29 @@ def test_c_matches_the_reference(kw, nf):
             assert np.array_equal(np.round(a * 32767), np.round(b * 32767))
 
 
+@pytest.mark.parametrize("kw", [OPTIONS[0], OPTIONS[1], OPTIONS[2], OPTIONS[4], OPTIONS[8]], ids=str)
+@pytest.mark.parametrize("nf", [5, 4])
+def test_split_is_three_cores_to_the_last_bit(kw, nf):
+    """pcf8200_run_split makes the sources and the coefficients once; what comes out is what three
+    cores give, one with both sources and one with each alone.  The bright voice stands on this."""
+    r = random.Random(repr(kw) + str(nf))
+    together = [native.NativeCore(nf, **kw) for _ in range(3)]
+    apart = [native.NativeCore(nf, **kw) for _ in range(3)]
+    for _ in range(12):
+        n = r.choice([1, 2, 17, 128, 640, 2000])
+        amp, pitch, _, fc, bw = _block(r, nf, n)
+        noise_amp = _block(r, nf, n)[0] * r.choice([0.0, 0.3, 1.0])
+        zero = np.zeros(n)
+        got = native.run_split(*together, amp, pitch, fc, bw, noise_amp)
+        want = (apart[0].run(amp, pitch, None, fc, bw, noise_amp=noise_amp),
+                apart[1].run(amp, pitch, None, fc, bw, noise_amp=zero),
+                apart[2].run(zero, pitch, None, fc, bw, noise_amp=noise_amp))
+        for a, b, name in zip(got, want, ("whole", "voiced", "hiss")):
+            assert np.array_equal(a, b), name
+        for a, b in zip(together, apart):
+            assert a.phase == b.phase and a.noise_state == b.noise_state
+
+
 def test_too_many_formants_is_refused():
     with pytest.raises(ValueError):
         native.NativeCore(6)

@@ -16,6 +16,7 @@ mkdir -p "$OUT/obj"
 $CXX -O2 -std=c++17 -fno-exceptions -fno-rtti -Wall -Wno-sign-compare $INC \
     -c -o "$OUT/obj/i86_mame.o" "$ROOT/src/talkhun_emu/csrc/cpu/i86_mame.cpp"
 SOURCES="src/talkhun_emu/csrc/talkhun_host.c src/talkhun_emu/csrc/brailab_voice.c src/pcf8200/csrc/pcf8200.c
+         src/pcf8200/csrc/pcf8200_bright.c
          src/platforms/speechd/sd_io.c src/platforms/speechd/sd_text.c src/platforms/speechd/sd_plugin.c
          src/platforms/speechd/sd_brailab.c"
 OBJECTS="$OUT/obj/i86_mame.o"

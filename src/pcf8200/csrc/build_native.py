@@ -13,5 +13,6 @@ sys.path.insert(0, os.path.join(HERE, os.pardir, os.pardir, os.pardir, "tools"))
 import native_build                                         # noqa: E402
 
 if __name__ == "__main__":
-    native_build.build_c_library(os.path.join(HERE, "pcf8200.c"), os.path.join(os.path.dirname(HERE), "_bin"),
+    native_build.build_c_library([os.path.join(HERE, "pcf8200.c"), os.path.join(HERE, "pcf8200_bright.c")],
+                                 os.path.join(os.path.dirname(HERE), "_bin"),
                                  "pcf8200", only=(sys.argv[1:2] or [None])[0])

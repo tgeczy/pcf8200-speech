@@ -11,6 +11,8 @@ import platform
 import struct
 
 BLOCK = 4000
+BRIGHT_BLOCK = 22320                # BRAILAB_VOICE_BRIGHT_BLOCK
+BRIGHT_RATE = 48000
 RATE = 10000
 _short_p = ctypes.POINTER(ctypes.c_short)
 
@@ -65,6 +67,8 @@ def load_library():
                                             ctypes.c_double, ctypes.c_double, ctypes.c_int,
                                             ctypes.c_int, ctypes.c_double]
         lib.brailab_voice_read.argtypes = [ctypes.c_void_p, _short_p, ctypes.c_int]
+        lib.brailab_voice_bright.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.brailab_voice_rate.argtypes = [ctypes.c_void_p]
         _lib = lib
     return _lib
 
@@ -77,23 +81,31 @@ class Voice:
         self._v = self.lib.brailab_voice_create(image, len(image))
         if not self._v:
             raise RuntimeError("TALKHUN0 did not install")
-        self._buffer = (ctypes.c_short * BLOCK)()
+        self._buffer = (ctypes.c_short * BRIGHT_BLOCK)()
 
     def close(self):
         if self._v:
             self.lib.brailab_voice_destroy(self._v)
             self._v = None
 
-    def begin(self, text, pitch=1.0, time_scale=1.0, furcsa=False, intonation=True, gain=1.0):
+    def begin(self, text, pitch=1.0, time_scale=1.0, furcsa=False, intonation=True, gain=1.0, bright=False):
+        """bright: the same voice at 48 kHz with a new band above 5 kHz; `rate` says which it is."""
         if isinstance(text, str):
             text = encode(text)
+        if self.lib.brailab_voice_bright(self._v, int(bright)):
+            raise MemoryError("the bright voice")
         if self.lib.brailab_voice_begin(self._v, text, len(text), pitch, time_scale,
                                         int(furcsa), int(intonation), gain):
             raise ValueError("a setting is out of range")
 
+    @property
+    def rate(self):
+        """The sample rate of the utterance begun last."""
+        return self.lib.brailab_voice_rate(self._v)
+
     def read(self):
         """The next PCM bytes, b"" when the utterance is over."""
-        n = self.lib.brailab_voice_read(self._v, self._buffer, BLOCK)
+        n = self.lib.brailab_voice_read(self._v, self._buffer, BRIGHT_BLOCK)
         if n < 0:
             raise RuntimeError("the engine stopped")
         return ctypes.string_at(self._buffer, n * 2)

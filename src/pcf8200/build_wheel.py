@@ -26,7 +26,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULES = ["__init__.py", "chip.py", "pcf8200_core.py", "pcf8200_native.py", "device.py",
-           "protocol.py", "tables.py", "voice.py", "phonemes.py"]
+           "protocol.py", "tables.py", "voice.py", "phonemes.py", "bright.py", "bright_tables.py"]
 WINDOWS = {"win_amd64": "x64", "win32": "x86"}
 
 

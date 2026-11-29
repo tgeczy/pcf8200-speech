@@ -1,4 +1,5 @@
-/* brailab_voice.h -- the whole emulated voice: text in, 16-bit PCM at 10 kHz out.
+/* brailab_voice.h -- the whole emulated voice: text in, 16-bit PCM out, at 10 kHz as the
+ * BraiLab PC gives it, or at 48 kHz as the bright voice.
  *
  * TALKHUN0 on MAME's 8086 feeds the PCF8200 core, clause by clause.  This is what the
  * NVDA add-on's driver does in Python up to 3.2.2, and any front end can use it: it
@@ -13,8 +14,10 @@
 
 #include "talkhun_host.h"
 
-/* The most samples brailab_voice_read gives at a time. */
+/* The most samples brailab_voice_read gives at a time: of the BraiLab PC's own voice, and of the
+ * bright one. */
 #define BRAILAB_VOICE_BLOCK 4000
+#define BRAILAB_VOICE_BRIGHT_BLOCK 22320
 
 /* In the text, a character CWI-2 hasn't got, such as a dash or a curly quote.  The engine
  * hears '?' for it, as it always has, but it doesn't end a clause as a real '?' does. */
@@ -39,8 +42,18 @@ TALKHUN_API void brailab_voice_destroy(brailab_voice *v);
 TALKHUN_API int brailab_voice_begin(brailab_voice *v, const uint8_t *text, int len, double pitch,
                                     double time_scale, int furcsa, int intonation, double gain);
 
-/* The next samples, into `pcm`, which holds at least BRAILAB_VOICE_BLOCK.  Returns
- * how many, 0 when the utterance is over, or -1 on failure. */
+/* The voice of the utterances begun from now on: 0 the BraiLab PC's own, at 10 kHz, and 1 the
+ * bright one, at 48 kHz.  The bright voice is the same voice below about 4.75 kHz, sample for
+ * sample but for the rate, with a new band above (pcf8200_bright.h).  An utterance already begun
+ * keeps the voice it began with.  Returns 0, or -1 when there is no memory. */
+TALKHUN_API int brailab_voice_bright(brailab_voice *v, int on);
+
+/* The sample rate of the utterance begun last: 10000, or 48000 when it is bright. */
+TALKHUN_API int brailab_voice_rate(const brailab_voice *v);
+
+/* The next samples, into `pcm`, which holds at least BRAILAB_VOICE_BLOCK, or
+ * BRAILAB_VOICE_BRIGHT_BLOCK when the utterance is bright.  Returns how many, 0 when the
+ * utterance is over, or -1 on failure. */
 TALKHUN_API int brailab_voice_read(brailab_voice *v, int16_t *pcm, int max);
 
 #ifdef __cplusplus

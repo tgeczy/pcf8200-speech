@@ -20,7 +20,7 @@ CXX = ["-O2", "-std=c++17", "-fno-exceptions", "-fno-rtti", "-Wall", "-Wno-sign-
 CHIP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "pcf8200", "csrc")
 INC = ["-I" + CPU, "-I" + HERE, "-I" + CHIP]
 C_SOURCES = [os.path.join(HERE, "talkhun_host.c"), os.path.join(HERE, "brailab_voice.c"),
-             os.path.join(CHIP, "pcf8200.c")]
+             os.path.join(CHIP, "pcf8200.c"), os.path.join(CHIP, "pcf8200_bright.c")]
 
 
 def inputs():

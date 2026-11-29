@@ -133,6 +133,24 @@ low-passed noise → **five cascaded resonators** (`y(n)=x(n)+B·F·y(n-1)−B²
 `F=2cos(2π·fc/fs)`, `B=exp(−π·bw/fs)`). Internal rate 10 kHz;
 ask for any output rate and it band-limit-resamples.
 
+## The bright stage
+
+The chip stops at 5 kHz, and so does this model of it. `bright.py` (and `csrc/pcf8200_bright.c`,
+the same arithmetic a block at a time) takes the 10 kHz voice and gives a 48 kHz one with a new
+band above 5 kHz: harmonics of the same pitch, breath for the voiced sounds, and hiss for the
+hiss, each scaled from the top of the voice's own band and following it in time. Below about
+4.75 kHz what comes out is what went in, upsampled and otherwise untouched; the tests hold it to
+that. It is not the chip, and it is not on unless you ask for it:
+
+```python
+from pcf8200 import bright
+wide = bright.render(y, voiced, hiss, pitch)    # all four at 10 kHz; 48 kHz out
+```
+
+`voiced` and `hiss` are the same utterance from the same core with one source at a time
+(`pcf8200_run_split` in C makes all three at once), and `pitch` is in hertz. The module's
+docstring says what each part is and why it is the way it is.
+
 ## Credits & license
 
 The software model, and this library, are released under the MIT license (see
