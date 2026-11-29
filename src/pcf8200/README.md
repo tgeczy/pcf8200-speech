@@ -144,12 +144,14 @@ that. It is not the chip, and it is not on unless you ask for it:
 
 ```python
 from pcf8200 import bright
-wide = bright.render(y, voiced, hiss, pitch)    # all four at 10 kHz; 48 kHz out
+wide = bright.render(y, voiced, hiss, pitch, phase)    # all five at 10 kHz; 48 kHz out
 ```
 
-`voiced` and `hiss` are the same utterance from the same core with one source at a time
-(`pcf8200_run_split` in C makes all three at once), and `pitch` is in hertz. The module's
-docstring says what each part is and why it is the way it is.
+`voiced` and `hiss` are the same utterance from the same core with one source at a time, `pitch`
+is in hertz, and `phase` is where the voiced source stands in its cycle, from 0 up to 1
+(`pcf8200_run_split` in C makes all of these at once). The cycle keeps the new band's pulses on
+the voice's own; leave it out only when one source runs unbroken through the utterance. The
+module's docstring says what each part is and why it is the way it is.
 
 ## Credits & license
 

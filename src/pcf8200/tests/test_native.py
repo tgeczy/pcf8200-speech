@@ -108,6 +108,10 @@ def test_split_is_three_cores_to_the_last_bit(kw, nf):
             assert np.array_equal(a, b), name
         for a, b in zip(together, apart):
             assert a.phase == b.phase and a.noise_state == b.noise_state
+        # the cycle it reports is the core's own count, wrapped: it ends where the core stands
+        cycle = got[3]
+        assert np.all((cycle >= 0.0) & (cycle < 1.0))
+        assert cycle[-1] == apart[0].phase - np.floor(apart[0].phase)
 
 
 def test_too_many_formants_is_refused():

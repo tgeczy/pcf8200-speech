@@ -17,7 +17,19 @@ What comes out
     All three follow the voice in time, so silence stays silent and nothing new speaks on its own.
 
 What goes in: the voice, and the same utterance twice more from the same core with one source at a time (the
-voice alone, the hiss alone), and the pitch in hertz.  All at 10 kHz, one value per sample.
+voice alone, the hiss alone), the pitch in hertz, and where the voiced source stands in its cycle (0 up to 1).
+All at 10 kHz, one value per sample.
+
+Why the cycle is given and not counted here from the pitch.  The harmonics and the breath pulse once a cycle, and
+they belong ON the voice's own pulses: then the ear takes them for the top of that voice.  A tenth of a cycle
+away they are a second, thinner thing buzzing over it.  A voice that starts a fresh core for each clause starts
+its cycle afresh too, and a count kept here would not know; it was a tenth of a cycle out after the first clause,
+and that was heard.  Without a cycle (phase=None) the count is made here, which is right only for one unbroken
+source.
+
+Where the cycle starts afresh, every harmonic jumps in phase, and at any level that is a click.  The level is not
+nothing there, because the slow follower reaches across the join.  So around each fresh start the harmonics and
+the breath dip to nothing over 5 ms and come back over 5 ms.  The voice itself is at nothing there.
 
 How it follows the voice.  The hiss part is followed quickly (8 ms): a burst is a burst.  The voiced part is
 followed slowly: the level in each 5 ms, averaged over 20 ms, then the median of 55 ms of that, then smoothed
@@ -110,8 +122,19 @@ def _lerp(x, q, frac):
     return x[q] + (x[q + 1] - x[q]) * frac
 
 
-def render(y, voiced, hiss, pitch, parts=False):
+def _restart_kernel():
+    """1 on the two samples a fresh start lies between, down to 0 in a straight line RESTART_HALF samples away."""
+    half = T.RESTART_HALF
+    away = [(-1 - d if d < -1 else d if d > 0 else 0) for d in range(-(half + 1), half + 1)]
+    return np.array([(half - m) / float(half) for m in away])
+
+
+_RESTART = _restart_kernel()
+
+
+def render(y, voiced, hiss, pitch, phase=None, parts=False):
     """The bright voice for one utterance.  y, voiced, hiss, pitch: arrays of one length, at 10 kHz.
+    phase: where the voiced source stands in its cycle at each sample, 0 up to 1; None counts it from the pitch.
     parts=True returns (low band, harmonics, breath, hiss band) before the mix, for looking at."""
     y, voiced, hiss, pitch = (np.asarray(a, dtype=float) for a in (y, voiced, hiss, pitch))
     n_in = len(y)
@@ -130,21 +153,39 @@ def render(y, voiced, hiss, pitch, parts=False):
     left = 128
     ypad = _zeros_around(y, -left, n_in + 2 * left + 64)
     low = np.zeros(n)
-    for phase in range(24):
-        sel = np.flatnonzero(rr == phase)
+    for first in range(24):                                  # the filter's 24 interleaved parts
+        sel = np.flatnonzero(rr == first)
         if not len(sel):
             continue
         acc, at = _Lanes(len(sel)), j0[sel] + left
-        for i in range((T.UP_TAPS - 1 - phase) // 24 + 1):
-            acc.add(i, _UP[phase + 24 * i] * ypad[at - i])
+        for i in range((T.UP_TAPS - 1 - first) // 24 + 1):
+            acc.add(i, _UP[first + 24 * i] * ypad[at - i])
         low[sel] = acc.total()
 
     # ---- the pitch at 48 kHz, and the phase of the voice as a 32-bit count of the cycle
     p = np.where(np.isfinite(pitch), np.abs(pitch), 0.0)
-    p = _zeros_around(np.minimum(p, T.MAX_PITCH), 0, n_in + 2)
+    span = steps * hop + 4 * hop                              # with the silence that follows the utterance
+    p_long = _zeros_around(np.minimum(p, T.MAX_PITCH), 0, span)
+    p = p_long[:n_in + 2]
     p48 = _lerp(p, q, frac)
-    inc = (p48 * (4294967296.0 / T.RATE_OUT)).astype(np.uint64)
-    phase = np.cumsum(inc, dtype=np.uint64) & _M32
+    phase_given = phase is not None
+    if phase is None:
+        inc = (p48 * (4294967296.0 / T.RATE_OUT)).astype(np.uint64)
+        phase = np.cumsum(inc, dtype=np.uint64) & _M32
+    else:                                                    # the voice's own cycle, between its samples
+        w = np.asarray(phase, dtype=float)
+        w = _zeros_around(np.where(np.isfinite(w), w, 0.0), 0, span)
+        # a fresh start: the cycle is not where the pitch says the sample before it leads
+        off = (w[1:] - w[:-1]) - p_long[1:] / T.RATE_IN
+        fresh = np.zeros(span)
+        fresh[1:] = np.abs(off - np.floor(off + 0.5)) > T.RESTART_TOL
+        dip = _Lanes(steps * hop + hop)
+        for j in range(len(_RESTART)):
+            dip.add(j, _RESTART[j] * _zeros_around(fresh, T.RESTART_HALF + 1 - j, steps * hop + hop))
+        gate = _lerp(np.maximum(1.0 - dip.total(), 0.0), q, frac)
+        jump = w[q + 1] - w[q]
+        at = w[q] + frac * (jump - np.floor(jump))
+        phase = ((at - np.floor(at)) * 4294967296.0).astype(np.uint64) & _M32
 
     # ---- the voiced part's level: what a vowel holds
     first_hop = -2                                           # the filter rings 64 samples ahead of the voice
@@ -191,6 +232,8 @@ def render(y, voiced, hiss, pitch, parts=False):
             gain = _GAIN[gi] + (_GAIN[gi + 1] - _GAIN[gi]) * (x - gi)
             wave = _table(_SINE, (np.uint64(kk) * phase) & _M32)
             harm += np.where(on, amp * gain * wave, 0.0)
+    if phase_given:
+        harm = harm * gate
 
     # ---- breath: noise for the voiced sounds, pulsing with the pitch
     half = (T.NOISE_TAPS - 1) // 2
@@ -201,6 +244,8 @@ def render(y, voiced, hiss, pitch, parts=False):
     carrier = carrier.total()
     pulse = (1.0 + T.PULSE_DEPTH * _table(_SINE, (phase + np.uint64(0x40000000)) & _M32)) * T.PULSE_NORM
     breath = np.where(live, np.sqrt(ev / T.SEAM_WIDTH) * carrier * pulse, 0.0)
+    if phase_given:
+        breath = breath * gate
 
     # ---- the hiss: how dense it is at the top of the band, and which way it leans there
     count = steps * hop + hop

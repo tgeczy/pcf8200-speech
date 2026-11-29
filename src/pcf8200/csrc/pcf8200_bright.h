@@ -32,11 +32,18 @@ PCF8200_API void pcf8200_bright_destroy(pcf8200_bright *b);
 PCF8200_API void pcf8200_bright_reset(pcf8200_bright *b);
 
 /* The next n samples of an utterance, at 10 kHz: the voice, the same samples from the same core
- * with only the voiced source and with only the hiss, and the pitch in hertz.  Writes what is
- * ready to `out` (at most PCF8200_BRIGHT_ROOM(n) samples, at 48 kHz) and returns how many: the
- * stage looks 60 ms ahead, so the first calls may return 0. */
+ * with only the voiced source and with only the hiss, the pitch in hertz, and where the voiced
+ * source stands in its cycle (0 up to 1: pcf8200_run_split's out_cycle).  Writes what is ready to
+ * `out` (at most PCF8200_BRIGHT_ROOM(n) samples, at 48 kHz) and returns how many: the stage looks
+ * 60 ms ahead, so the first calls may return 0.
+ *
+ * The cycle is what keeps the new band's pulses on the voice's own.  It may jump (a new clause
+ * from a fresh core) and the new band jumps with it.  With cycle NULL the stage counts the cycle
+ * itself from the pitch, which is right only while one source runs unbroken from the utterance's
+ * first sample; an utterance is all one or all the other, as its first push has it. */
 PCF8200_API int pcf8200_bright_push(pcf8200_bright *b, const double *y, const double *voiced,
-                                    const double *hiss, const double *pitch, int n, double *out);
+                                    const double *hiss, const double *pitch, const double *cycle,
+                                    int n, double *out);
 
 /* The utterance is over: writes the rest (at most PCF8200_BRIGHT_FLUSH_ROOM samples) and resets.
  * An utterance of n samples gives (24 n + 4) / 5 in all. */

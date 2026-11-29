@@ -106,7 +106,7 @@ static double soft_knee(double v, double knee)
 
 /* The two sources' next sample.  Both run on every sample, whichever one is heard. */
 static void excite(pcf8200_core *c, double pitch, double fade_width, double noise_scale,
-                   double *voice, double *hiss)
+                   double *voice, double *hiss, double *cycle)
 {
     const pcf8200_params *q = &c->p;
     /* no floor and no ceiling; a negative pitch sounds as the positive one */
@@ -129,6 +129,7 @@ static void excite(pcf8200_core *c, double pitch, double fade_width, double nois
     }
     *voice = src;
     *hiss = noise;
+    *cycle = wrapped;
 }
 
 /* The formants' coefficients for sample s: two a formant. */
@@ -191,8 +192,8 @@ void pcf8200_run(pcf8200_core *c, const double *voice_amp, const double *noise_a
     int s;
 
     for (s = 0; s < n; s++) {
-        double src, noise, k[2 * PCF8200_MAX_FORMANTS];
-        excite(c, pitch[s], fade_width, noise_scale, &src, &noise);
+        double src, noise, cycle, k[2 * PCF8200_MAX_FORMANTS];
+        excite(c, pitch[s], fade_width, noise_scale, &src, &noise, &cycle);
         formants(c, fc, bw, n, s, k);
         out[s] = filters(c, src * voice_amp[s] + noise * noise_amp[s], k);
     }
@@ -201,15 +202,17 @@ void pcf8200_run(pcf8200_core *c, const double *voice_amp, const double *noise_a
 void pcf8200_run_split(pcf8200_core *c, pcf8200_core *voiced, pcf8200_core *hiss,
                        const double *voice_amp, const double *noise_amp, const double *pitch,
                        const double *fc, const double *bw, int n,
-                       double *out, double *out_voiced, double *out_hiss)
+                       double *out, double *out_voiced, double *out_hiss, double *out_cycle)
 {
     const double fade_width = c->p.rate * 0.5 * c->p.harmonic_fade;
     const double noise_scale = 2.0 * c->p.noise_gain / 4294967296.0;
     int s, i;
 
     for (s = 0; s < n; s++) {
-        double src, noise, k[2 * PCF8200_MAX_FORMANTS];
-        excite(c, pitch[s], fade_width, noise_scale, &src, &noise);
+        double src, noise, cycle, k[2 * PCF8200_MAX_FORMANTS];
+        excite(c, pitch[s], fade_width, noise_scale, &src, &noise, &cycle);
+        if (out_cycle)
+            out_cycle[s] = cycle;
         formants(c, fc, bw, n, s, k);
         out[s] = filters(c, src * voice_amp[s] + noise * noise_amp[s], k);
         /* written as pcf8200_run would meet them, the other source at an amplitude of zero */

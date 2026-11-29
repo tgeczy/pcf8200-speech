@@ -108,11 +108,14 @@ PCF8200_API void pcf8200_run(pcf8200_core *c, const double *voice_amp, const dou
  * from pcf8200_run with noise_amp all zero, out_hiss what `hiss` would give with voice_amp all
  * zero, to the last bit.  The three cores are made alike (pcf8200_init with one nf and one set of
  * parameters) and are only ever run together.  The sources and the formants' coefficients, which
- * are most of the work, are made once. */
+ * are most of the work, are made once.  out_cycle, when it is not NULL, gets where the voiced
+ * source stands in its cycle at each sample, from 0 up to 1: what keeps anything added to the
+ * voice in step with its pulses (pcf8200_bright.h). */
 PCF8200_API void pcf8200_run_split(pcf8200_core *c, pcf8200_core *voiced, pcf8200_core *hiss,
                                    const double *voice_amp, const double *noise_amp,
                                    const double *pitch, const double *fc, const double *bw, int n,
-                                   double *out, double *out_voiced, double *out_hiss);
+                                   double *out, double *out_voiced, double *out_hiss,
+                                   double *out_cycle);
 
 /* For the tests: the two states that must match the reference exactly. */
 PCF8200_API double pcf8200_phase(const pcf8200_core *c);

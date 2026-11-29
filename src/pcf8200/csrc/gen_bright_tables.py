@@ -120,6 +120,7 @@ def constants(t):
             ("CROSS_LO", CROSS_LO), ("TOP_HI", TOP_HI), ("GAIN_PER_HZ", 1.0 / GAIN_STEP),
             ("SEAM_WIDTH", SEAM[1] - SEAM[0]), ("MIN_PITCH", 20.0), ("MAX_PITCH", 20000.0),
             ("LIVE", 1e-14), ("TILT_OFFSET", 3.0), ("TILT_SPAN", 15.0),
+            ("RESTART_HALF", 50), ("RESTART_TOL", 0.02),
             ("PULSE_DEPTH", PULSE_DEPTH), ("PULSE_NORM", 1.0 / math.sqrt(1.0 + 0.5 * PULSE_DEPTH ** 2)),
             ("HARM", HARM), ("BREATH", BREATH), ("HISS", HISS),
             ("SEED_BREATH", 0x2B8E1F35), ("SEED_HISS", 0x7A3C59D1)]

@@ -96,7 +96,7 @@ def load():
                                               _c_double_p, _c_double_p, _c_double_p, _c_double_p,
                                               ctypes.c_int]
         lib.pcf8200_run_split.argtypes = [ctypes.c_void_p] * 3 + [_c_double_p] * 5 + [ctypes.c_int] \
-            + [_c_double_p] * 3
+            + [_c_double_p] * 4
         lib.pcf8200_run_split.restype = None
         lib.pcf8200_bright_create.restype = ctypes.c_void_p
         lib.pcf8200_bright_destroy.argtypes = [ctypes.c_void_p]
@@ -104,7 +104,7 @@ def load():
         lib.pcf8200_bright_reset.argtypes = [ctypes.c_void_p]
         lib.pcf8200_bright_reset.restype = None
         lib.pcf8200_bright_push.argtypes = [ctypes.c_void_p, _c_double_p, _c_double_p, _c_double_p,
-                                            _c_double_p, ctypes.c_int, _c_double_p]
+                                            _c_double_p, _c_double_p, ctypes.c_int, _c_double_p]
         lib.pcf8200_bright_flush.argtypes = [ctypes.c_void_p, _c_double_p]
         _lib = lib
     return _lib
@@ -194,15 +194,16 @@ class NativeCore:
 
 def run_split(c, voiced, hiss, amp, pitch, fc, bw, noise_amp):
     """c.run(amp, pitch, None, fc, bw, noise_amp), and what each source gives alone, from three
-    NativeCores made alike: (the audio, the voiced part, the hiss).  csrc/pcf8200.h, pcf8200_run_split."""
+    NativeCores made alike, and where the voiced source stands in its cycle: (the audio, the voiced part,
+    the hiss, the cycle).  csrc/pcf8200.h, pcf8200_run_split."""
     n = len(amp)
     amp, noise_amp, pitch, fc, bw = (np.ascontiguousarray(a, dtype=float) for a in (amp, noise_amp, pitch, fc, bw))
-    out, out_voiced, out_hiss = np.empty(n), np.empty(n), np.empty(n)
+    out, out_voiced, out_hiss, cycle = np.empty(n), np.empty(n), np.empty(n), np.empty(n)
     if n:
         c.lib.pcf8200_run_split(c._state, voiced._state, hiss._state, _doubles(amp), _doubles(noise_amp),
                                 _doubles(pitch), _doubles(fc), _doubles(bw), n, _doubles(out),
-                                _doubles(out_voiced), _doubles(out_hiss))
-    return out, out_voiced, out_hiss
+                                _doubles(out_voiced), _doubles(out_hiss), _doubles(cycle))
+    return out, out_voiced, out_hiss, cycle
 
 
 class NativeBright:
@@ -226,15 +227,18 @@ class NativeBright:
     def reset(self):
         self.lib.pcf8200_bright_reset(self._state)
 
-    def push(self, y, voiced, hiss, pitch):
-        """The next samples of the utterance, at 10 kHz; what is ready, at 48 kHz."""
+    def push(self, y, voiced, hiss, pitch, phase=None):
+        """The next samples of the utterance, at 10 kHz; what is ready, at 48 kHz.  phase: bright.render's."""
         y, voiced, hiss, pitch = (np.ascontiguousarray(a, dtype=float) for a in (y, voiced, hiss, pitch))
         n = len(y)
-        if not (len(voiced) == len(hiss) == len(pitch) == n):
-            raise ValueError("the four inputs are one length")
+        if phase is not None:
+            phase = np.ascontiguousarray(phase, dtype=float)
+        if not (len(voiced) == len(hiss) == len(pitch) == n) or (phase is not None and len(phase) != n):
+            raise ValueError("the inputs are one length")
         out = np.empty((n + 49) // 50 * 240)
         got = self.lib.pcf8200_bright_push(self._state, _doubles(y), _doubles(voiced), _doubles(hiss),
-                                           _doubles(pitch), n, _doubles(out))
+                                           _doubles(pitch), None if phase is None else _doubles(phase),
+                                           n, _doubles(out))
         return out[:got]
 
     def flush(self):
@@ -242,10 +246,11 @@ class NativeBright:
         out = np.empty(self.FLUSH_ROOM)
         return out[:self.lib.pcf8200_bright_flush(self._state, _doubles(out))]
 
-    def render(self, y, voiced, hiss, pitch, block=None):
+    def render(self, y, voiced, hiss, pitch, phase=None, block=None):
         """One utterance, pushed `block` samples at a time (all at once when None)."""
         n = len(y)
         block = block or max(n, 1)
-        out = [self.push(y[i:i + block], voiced[i:i + block], hiss[i:i + block], pitch[i:i + block])
+        out = [self.push(y[i:i + block], voiced[i:i + block], hiss[i:i + block], pitch[i:i + block],
+                         None if phase is None else phase[i:i + block])
                for i in range(0, n, block)]
         return np.concatenate(out + [self.flush()])

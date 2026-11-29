@@ -147,6 +147,47 @@ def test_the_noise_does_not_depend_on_where_a_block_starts():
     assert not np.array_equal(whole, bright.white(-200, 1000, T.SEED_BREATH))
 
 
+def _cycle(pitch, restart=None):
+    """The voice's cycle as a core counts it, 0 up to 1; from `restart` on, as a fresh core would."""
+    step = np.abs(pitch) / T.RATE_IN
+    count = np.cumsum(step)
+    if restart is not None:
+        count[restart:] = np.cumsum(step[restart:])
+    return count - np.floor(count)
+
+
+def test_the_new_band_pulses_where_the_voice_does():
+    """Given the voice's cycle, the harmonics peak at one place in it, and stay there when the cycle starts
+    afresh mid-utterance (a new clause from a fresh core).  Counting the cycle from the pitch can not know of
+    the fresh start: there the peak lands somewhere else, which is what was once heard as a buzz over the voice."""
+    n, restart = 8000, 4321
+    t = np.arange(n) / T.RATE_IN
+    voiced = 0.05 * np.sin(2 * np.pi * 4650.0 * t)
+    pitch = np.full(n, 97.0)
+    cycle = _cycle(pitch, restart)
+    zero = np.zeros(n)
+
+    def peaks(harm, lo, hi):
+        """where in the voice's cycle the harmonics are loudest, for each 20 ms from lo to hi (10 kHz samples)"""
+        out = []
+        for a in range(lo, hi - 200, 200):
+            seg = np.abs(harm[bright.length(a):bright.length(a + 200)])
+            at = (bright.length(a) + int(np.argmax(seg))) * 5 // 24        # the 10 kHz sample it falls in
+            out.append(cycle[at])
+        return np.array(out)
+
+    def spread(values, around):
+        return np.max(np.abs((values - around + 0.5) % 1.0 - 0.5))
+
+    harm = bright.render(voiced, voiced, zero, pitch, phase=cycle, parts=True)[1]
+    before, after = peaks(harm, 1500, restart - 500), peaks(harm, restart + 1000, n - 500)
+    home = before[0]
+    assert spread(before, home) < 0.03 and spread(after, home) < 0.03
+    counted = bright.render(voiced, voiced, zero, pitch, parts=True)[1]
+    assert spread(peaks(counted, 1500, restart - 500), home) < 0.03          # one unbroken source: the same
+    assert spread(peaks(counted, restart + 1000, n - 500), home) > 0.1       # after the fresh start: not
+
+
 # ---- the C, held to the reference -------------------------------------------
 
 @needs_c
@@ -174,6 +215,25 @@ def test_c_is_the_reference_to_the_last_bit_without_hiss(seed):
     assert not yn.any()
     assert np.array_equal(native.NativeBright().render(y, yv, yn, pitch, block=333),
                           bright.render(y, yv, yn, pitch))
+
+
+@needs_c
+@pytest.mark.parametrize("seed", range(4))
+def test_c_matches_the_reference_given_the_cycle(seed):
+    """As above with the voice's cycle given, starting afresh partway: to the last bit without hiss,
+    and within float noise with it."""
+    for hiss in (False, True):
+        y, yv, yn, pitch = _utterance(200 + seed, hiss=hiss, seconds=0.4)
+        cycle = _cycle(pitch, restart=1700 + 111 * seed)
+        want = bright.render(y, yv, yn, pitch, phase=cycle)
+        got = native.NativeBright().render(y, yv, yn, pitch, phase=cycle, block=[1, 50, 333, 4000][seed])
+        assert len(got) == len(want)
+        if hiss:
+            assert np.max(np.abs(got - want)) <= AUDIO_TOL * max(1.0, np.max(np.abs(want)))
+            assert np.array_equal(np.round(got * 32767), np.round(want * 32767))
+        else:
+            assert np.array_equal(got, want)
+        assert not np.array_equal(want, bright.render(y, yv, yn, pitch)), "the cycle must matter"
 
 
 @needs_c

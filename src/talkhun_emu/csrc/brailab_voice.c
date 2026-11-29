@@ -9,7 +9,9 @@
  * part and the hiss alone as well, so two more cores are run beside the first, each given one of
  * its sources (pcf8200_run_split); the voice itself is the first core's, as it always was.  The stage runs
  * on through the clauses of an utterance, and the fades are made before it, at 10 kHz, so what it
- * upsamples is exactly what the BraiLab PC voice plays.
+ * upsamples is exactly what the BraiLab PC voice plays.  Each clause's core starts its cycle
+ * afresh, so the stage is told where the voice stands in its cycle and does not count for itself:
+ * the new band's pulses stay on the voice's own.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -34,8 +36,9 @@ typedef struct {
     pcf8200_bright *stage;
     pcf8200_core voiced, hiss;          /* the same core with one source each */
     double out_voiced[MAX_FRAME], out_hiss[MAX_FRAME];
+    double out_cycle[MAX_FRAME];        /* where the voiced source stands in its cycle */
     double block_voiced[2][BRAILAB_VOICE_BLOCK], block_hiss[2][BRAILAB_VOICE_BLOCK];
-    double block_pitch[2][BRAILAB_VOICE_BLOCK];
+    double block_pitch[2][BRAILAB_VOICE_BLOCK], block_cycle[2][BRAILAB_VOICE_BLOCK];
     double wide[BRAILAB_VOICE_BRIGHT_BLOCK];
 } bright_parts;
 
@@ -246,7 +249,8 @@ static int next_frame(brailab_voice *v)
             }
             if (v->is_bright)
                 pcf8200_run_split(&v->core, &v->bright->voiced, &v->bright->hiss, v->amp, v->noise_amp,
-                                  v->hz, v->fc, v->bw, n, v->out, v->bright->out_voiced, v->bright->out_hiss);
+                                  v->hz, v->fc, v->bw, n, v->out, v->bright->out_voiced, v->bright->out_hiss,
+                                  v->bright->out_cycle);
             else
                 pcf8200_run(&v->core, v->amp, v->noise_amp, v->hz, v->fc, v->bw, n, v->out);
             v->frame_len = n;
@@ -279,6 +283,7 @@ static int next_block(brailab_voice *v, int which)
                 memcpy(b->block_voiced[which] + n, b->out_voiced + v->frame_pos, (size_t)take * sizeof(double));
                 memcpy(b->block_hiss[which] + n, b->out_hiss + v->frame_pos, (size_t)take * sizeof(double));
                 memcpy(b->block_pitch[which] + n, v->hz + v->frame_pos, (size_t)take * sizeof(double));
+                memcpy(b->block_cycle[which] + n, b->out_cycle + v->frame_pos, (size_t)take * sizeof(double));
             }
             v->frame_pos += take;
             n += take;
@@ -427,7 +432,8 @@ static int read_bright(brailab_voice *v, int16_t *pcm, int max)
         fade(b->block_hiss[v->held], n, v->first, next == 0);
         v->first = 0;
         got = pcf8200_bright_push(b->stage, v->block[v->held], b->block_voiced[v->held],
-                                  b->block_hiss[v->held], b->block_pitch[v->held], n, b->wide);
+                                  b->block_hiss[v->held], b->block_pitch[v->held],
+                                  b->block_cycle[v->held], n, b->wide);
         if (next == 0)
             got += pcf8200_bright_flush(b->stage, b->wide + got);
         v->held = !v->held;
