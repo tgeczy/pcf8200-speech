@@ -314,6 +314,17 @@ forrásanyag; az évszámos tételek lejjebb következnek.
   többféle akcentussal, férfi- és női hanggal: egy szerkesztőt egy fonémakészlet formáns- és
   gerjesztési adataihoz, amely a Philips PCF8200 egychipes soros formáns szintetizátorhoz készült
   [27].
+- **A Philips Nederland nem szállítja tovább a PCF8200-at** (gyártó). A *Componenten Kompas*, a
+  Philips Nederland alkatrészvásárlóinak küldött értesítője 1991. májusi számában kétsoros közlemény
+  áll „Spraak-synthesizer niet meer leverbaar” címmel: „De spraak-synthesizer PCF 8200 is met
+  onmiddellijke ingang niet meer leverbaar”, vagyis a PCF 8200 beszédszintetizátor azonnali
+  hatállyal nem szállítható többé (saját fordítás) [49]. Ugyanez a szám a többi megszűnő
+  alkatrésznél megadja az utolsó rendelési napot; ebben a közleményben nincs sem határidő, sem
+  indoklás. A holland értékesítő szervezet szól itt a saját vevőihez: azt nem mondja meg, mikor
+  gyártották utoljára a chipet, sem azt, mit tett a Philips más országokban. Az egyetlen PC-ROBOT
+  kártyán, amelyet láttunk, a chip dátumkódja két évvel későbbi (lásd 1994-nél). Az értesítőnek az
+  Internet Archive-on őrzött számaiban, 1990 júliusától 1996 áprilisáig, a chip neve többször nem
+  fordul elő; ez a saját keresésünk.
 
 ## 1992
 
@@ -545,7 +556,10 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
   beszédszintetizátor”, a PCF8200 már benne van a Pocketstemben [35], tehát abban az évben létezett
   a chip. Mindegyikhez illene, hogy 1985-től létezett papíron, 1987-ben a fejlesztők kezében volt,
   és 1988-tól adták el nagyobb számban, de ez csak a mi feltevésünk.
-- **Mikor szűnt meg a PCF8200 gyártása.** Valamikor 1993 és 2000 között. A PC-ROBOT kártyán lévő
+- **Mikor szűnt meg a PCF8200 gyártása.** Valamikor 1993 és 2000 között, és a kivezetése már
+  korábban megkezdődött: 1991 májusában a Philips Nederland közölte a vevőivel, hogy a chip azonnali
+  hatállyal nem szállítható többé [49]. Ez egy ország ellátását keltezi, nem a gyártás végét: a
+  PC-ROBOT kártyán lévő
   chip 1993 tavaszán készült (lásd 1994-nél). 2000. március 4-én Dale Grover azt írta a Useneten,
   hogy a PCF8200 már nem kapható, „add hozzá a már nem létező egychipes beszédszintetizátorok
   hosszú listájához” (saját fordítás), és hogy a Philips nem válaszolt, amikor egy évvel korábban
@@ -723,3 +737,7 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
     Társaság (7115. számú tétel, létrehozva 2016-ban, utoljára módosítva 2026. augusztus 3-án).
     <https://itf.njszt.hu/termek_hardware/brailab-hazi-szamitogep/>; archivált példány:
     <https://web.archive.org/web/20261128201933/https://itf.njszt.hu/termek_hardware/brailab-hazi-szamitogep/>
+49. „Spraak-synthesizer niet meer leverbaar”, *Componenten Kompas*, 15. szám, 1991. május, 5. o.
+    Philips Nederland B.V., Marktgroep Components, Eindhoven; ISSN 0924-1787. Az értesítő számai az
+    Internet Archive-on: <https://archive.org/details/componenten-kompas>; ez a szám:
+    <https://archive.org/download/componenten-kompas/Componenten_Kompas_15_1991_05.pdf>

@@ -306,6 +306,16 @@ dated entries follow below.
   building low-cost text-to-speech for communication aids, with several accents and male and female
   voices: an editor for a phoneme set's formant and excitation data, written for the "Philips
   PCF8200 single chip serial formant synthesizer device" [27].
+- **Philips Nederland stops supplying the PCF8200** (maker). The May 1991 issue of *Componenten
+  Kompas*, the bulletin Philips Nederland sent to its component customers, carries a two-line notice
+  headed "Spraak-synthesizer niet meer leverbaar": "De spraak-synthesizer PCF 8200 is met
+  onmiddellijke ingang niet meer leverbaar" (the speech synthesizer PCF 8200 is no longer available,
+  with immediate effect; our translation) [49]. For the other parts it withdraws, the same issue
+  gives a last day for orders; this notice gives no date and no reason. It is the Dutch sales
+  organisation speaking to its own customers: it does not say when the chip was last made, or what
+  Philips did in other countries. The chip on the one PC-ROBOT card we have seen carries a date code
+  two years later (see 1994). In the issues of the bulletin that the Internet Archive holds, July
+  1990 to April 1996, the chip is not named again; that is our own search.
 
 ## 1992
 
@@ -523,8 +533,11 @@ and its place on this page is not a plan to include it.
   "the new speech synthesizer PCF8200" in the Pocketstem [35], so chips existed that year. On paper
   from 1985, in developers' hands in 1987 and sold in numbers from 1988 would fit all of them, but
   that is our guess.
-- **When the PCF8200 stopped being made.** Somewhere between 1993 and 2000. The chip on the PC-ROBOT
-  card was made in the spring of 1993 (see 1994). On 4 March 2000 Dale Grover wrote on Usenet: "Yes,
+- **When the PCF8200 stopped being made.** Somewhere between 1993 and 2000, and it was being wound
+  down before that: in May 1991 Philips Nederland told its customers that the chip was no longer
+  available, with immediate effect [49]. That dates one country's supply, not the end of production:
+  the chip on the PC-ROBOT card was made in the spring of 1993 (see 1994). On 4 March 2000 Dale
+  Grover wrote on Usenet: "Yes,
   the PCF8200 is no longer available--add it to the long list of single-chip speech synthesizers no
   longer with us", and that Philips had not answered when he asked, the year before, to make its
   application report available [33].
@@ -697,3 +710,7 @@ and its place on this page is not a plan to include it.
     Társaság (entry 7115, created 2016, last changed 3 August 2026).
     <https://itf.njszt.hu/termek_hardware/brailab-hazi-szamitogep/>; an archived copy:
     <https://web.archive.org/web/20261128201933/https://itf.njszt.hu/termek_hardware/brailab-hazi-szamitogep/>
+49. "Spraak-synthesizer niet meer leverbaar", *Componenten Kompas* no. 15, May 1991, p. 5. Philips
+    Nederland B.V., Marktgroep Components, Eindhoven; ISSN 0924-1787. The run of the bulletin on the
+    Internet Archive: <https://archive.org/details/componenten-kompas>; this issue:
+    <https://archive.org/download/componenten-kompas/Componenten_Kompas_15_1991_05.pdf>
