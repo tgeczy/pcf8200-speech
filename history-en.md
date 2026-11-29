@@ -315,7 +315,8 @@ dated entries follow below.
   organisation speaking to its own customers: it does not say when the chip was last made, or what
   Philips did in other countries. The chip on the one PC-ROBOT card we have seen carries a date code
   two years later (see 1994). In the issues of the bulletin that the Internet Archive holds, July
-  1990 to April 1996, the chip is not named again; that is our own search.
+  1990 to April 1996, the chip is not named again; that is our own search of the scans' recognised
+  text.
 
 ## 1992
 
@@ -443,6 +444,29 @@ on it, and at home in the Netherlands.
   has both in users' hands: the Pocketstem's 28 stored utterances were enough for limited
   communication, people who had lost their speech for a time in intensive care reacted very positively,
   and nobody had trouble accepting or understanding the synthetic speech [35].
+- **Inside the Pocketstem with the PCF8200** (paper). F. L. C. Winthagen's report of his placement at
+  Eindhoven, from 1 September 1987 to 1 March 1988, is the fullest account we have of a device built
+  on the chip [50]. Its forerunner, the Compacte Spraakhulp I, and the first Pocketstem both had the
+  MEA8000. Philips had since "introduced a successor to this speech chip; the PCF8200", and the
+  Pocketstem now had it, "which results in a better sound quality and the possibility of creating a
+  woman's voice", which the older chip could not give (our translations).
+  - *Speed.* The MEA8000 could only double or halve its speed, which left sentences beyond
+    understanding, so that was never used. The PCF8200 has four frame speeds. Ten listeners compared
+    four second readings in pairs, and the slightly faster one (123%) won 29 of the 60 choices. In
+    the finished device a second press of a key repeats the sentence faster, and a third press
+    slower (73%). In a second test, with sentences nobody would expect, the slow reading made a
+    sentence understood in 70% of the cases where the first reading had failed.
+  - *Memory.* The PCF8200 needs more memory for a sentence than the MEA8000 (five bytes a frame
+    against four), so the second melody the older version kept for each sentence was dropped. That
+    freed 14 kilobytes of the 32-kilobyte EPROM, which went to the letters of the alphabet and to a
+    spelling alphabet ("anna, bernard, cornelis"), chosen by a three-position switch.
+  - *How the speech was made.* Spoken on tape, analysed into the chip's parameters on IPO's VAX
+    with its LVS programs, moved to an Apple IIe, and written into the EPROM there by a BASIC
+    program. The listing names the files: RONALDPCF, the control program as it was; FRANK, the one
+    this report describes; BLOK1, the sentences, from address 0800h; SPELALFABET, from 4700h;
+    ALFABET, from 6300h; TEKSTBLOK, the sentences as text, from 7800h. We know of no surviving disk.
+  - *What it read.* For the chip itself the report cites a Philips laboratory report of 1985,
+    M. ten Have's "System specification voice synthesizer PCF8200 (M4790)". We have not seen it.
 - **France: a teaching system for blind and sighted children** (paper). At the same 1990 RESNA
   conference, Burger, Beltrando, Liard and Sagot (INSERM, Paris) describe a board for IBM PC
   compatibles on which "spoken fragments are produced ... from a Philips RTC MEA 8000" [32].
@@ -530,14 +554,15 @@ and its place on this page is not a plan to include it.
   data" [40], and so is the one of July 1986 [2]; a French magazine calls the chip "at last
   commercially available" in November 1988 [41]; Nooteboom writes that the MEA8000 got its successor "in 1988" [30]; the earliest date
   code we have seen on a chip is from the spring of 1988 [28]. But IPO's report for 1987 already has
-  "the new speech synthesizer PCF8200" in the Pocketstem [35], so chips existed that year. On paper
-  from 1985, in developers' hands in 1987 and sold in numbers from 1988 would fit all of them, but
-  that is our guess.
-- **When the PCF8200 stopped being made.** Somewhere between 1993 and 2000, and it was being wound
-  down before that: in May 1991 Philips Nederland told its customers that the chip was no longer
-  available, with immediate effect [49]. That dates one country's supply, not the end of production:
-  the chip on the PC-ROBOT card was made in the spring of 1993 (see 1994). On 4 March 2000 Dale
-  Grover wrote on Usenet: "Yes,
+  "the new speech synthesizer PCF8200" in the Pocketstem [35], so chips existed that year, and a
+  student there worked with one from September 1987, from a Philips laboratory specification dated
+  1985 [50]. On paper from 1985, in developers' hands in 1987 and sold in numbers from 1988 would fit
+  all of them, but that is our guess.
+- **When the PCF8200 stopped being made.** Somewhere between 1993 and 2000. The earliest dated sign
+  that it was on its way out is from May 1991, when Philips Nederland told its customers that the
+  chip was no longer available, with immediate effect [49]. That dates one country's supply and
+  nothing more: the chip on the PC-ROBOT card was made in the spring of 1993 (see 1994). On 4 March
+  2000 Dale Grover wrote on Usenet: "Yes,
   the PCF8200 is no longer available--add it to the long list of single-chip speech synthesizers no
   longer with us", and that Philips had not answered when he asked, the year before, to make its
   application report available [33].
@@ -714,3 +739,7 @@ and its place on this page is not a plan to include it.
     Nederland B.V., Marktgroep Components, Eindhoven; ISSN 0924-1787. The run of the bulletin on the
     Internet Archive: <https://archive.org/details/componenten-kompas>; this issue:
     <https://archive.org/download/componenten-kompas/Componenten_Kompas_15_1991_05.pdf>
+50. F. L. C. Winthagen, *Uitbreiding van de pocketstem en ondersteuningsprogrammatuur* (Extending
+    the Pocketstem and its supporting programs), IPO-Rapport 679, Instituut voor Perceptie Onderzoek,
+    Eindhoven, 1 December 1988; a placement report for the Faculty of Electrical Engineering of the
+    Technical University of Eindhoven. <https://pure.tue.nl/ws/files/182955483/IPO_679.pdf>

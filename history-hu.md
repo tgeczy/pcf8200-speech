@@ -324,7 +324,7 @@ forrásanyag; az évszámos tételek lejjebb következnek.
   gyártották utoljára a chipet, sem azt, mit tett a Philips más országokban. Az egyetlen PC-ROBOT
   kártyán, amelyet láttunk, a chip dátumkódja két évvel későbbi (lásd 1994-nél). Az értesítőnek az
   Internet Archive-on őrzött számaiban, 1990 júliusától 1996 áprilisáig, a chip neve többször nem
-  fordul elő; ez a saját keresésünk.
+  fordul elő; ez a saját keresésünk a beolvasott oldalak felismert szövegében.
 
 ## 1992
 
@@ -461,6 +461,31 @@ chipre épülő beszédbővítőket kaptak, és otthon, Hollandiában.
   mindkettő a felhasználók kezében van: a Pocketstem 28 tárolt mondata elég volt a korlátozott
   kommunikációhoz, azok, akik az intenzív osztályon átmenetileg elvesztették a beszédüket, nagyon
   kedvezően fogadták, és senkinek sem okozott gondot a szintetikus beszéd elfogadása vagy megértése [35].
+- **A PCF8200-as Pocketstem belülről** (közlemény). F. L. C. Winthagen beszámolója az 1987.
+  szeptember 1. és 1988. március 1. közötti eindhoveni szakmai gyakorlatáról a legrészletesebb
+  leírás, amelyet a chipre épített eszközről ismerünk [50]. Az előd, a Compacte Spraakhulp I, és az
+  első Pocketstem egyaránt MEA8000-rel készült. A Philips azóta bevezette ennek a beszédchipnek az
+  utódját, a PCF8200-at, és a Pocketstem már ezzel működött, ami jobb hangminőséget adott, és
+  lehetővé tette a női hangot, amelyre a régebbi chip nem volt képes.
+  - *Sebesség.* A MEA8000 a sebességét csak megkétszerezni vagy megfelezni tudta, ettől a mondatok
+    érthetetlenné váltak, ezért ezt sosem használták. A PCF8200-nak négy keretsebessége van. Tíz
+    hallgató párosával hasonlított össze négyféle második felolvasást, és a hatvan választásból 29-et
+    a valamivel gyorsabb (123%) kapott. A kész eszközben egy gomb második megnyomása gyorsabban
+    ismétli meg a mondatot, a harmadik lassabban (73%). Egy második próbában, váratlan mondatokkal,
+    a lassú felolvasás az esetek 70%-ában érthetővé tette azt a mondatot, amelyet elsőre nem
+    értettek meg.
+  - *Memória.* A PCF8200-nak egy mondathoz több memória kell, mint a MEA8000-nek (keretenként öt
+    bájt négy helyett), ezért elhagyták a második dallamot, amelyet a régebbi változat minden
+    mondathoz tárolt. Így a 32 kilobájtos EPROM-ból 14 kilobájt szabadult fel: ide került az ábécé
+    betűi és egy betűzőábécé („anna, bernard, cornelis”), amelyeket háromállású kapcsolóval lehet
+    kiválasztani.
+  - *Hogyan készült a beszéd.* Szalagra mondták, az IPO VAX gépén az LVS programokkal a chip
+    paramétereivé elemezték, átvitték egy Apple IIe-re, és ott egy BASIC program írta be az
+    EPROM-ba. A programlista megnevezi a fájlokat: RONALDPCF, a vezérlőprogram, ahogy addig volt;
+    FRANK, amelyet ez a beszámoló ír le; BLOK1, a mondatok, a 0800h címtől; SPELALFABET, 4700h-tól;
+    ALFABET, 6300h-tól; TEKSTBLOK, a mondatok szövege, 7800h-tól. Fennmaradt lemezről nem tudunk.
+  - *Amit olvasott.* Magáról a chipről a beszámoló egy 1985-ös Philips laboratóriumi jelentést
+    idéz: M. ten Have, „System specification voice synthesizer PCF8200 (M4790)”. Ezt nem láttuk.
 - **Franciaország: tanítórendszer vak és látó gyerekeknek** (közlemény). Ugyanazon az 1990-es
   RESNA-konferencián Burger, Beltrando, Liard és Sagot (INSERM, Párizs) egy IBM PC kompatibilis
   gépbe való kártyát ír le, amelyen a beszédrészleteket egy Philips RTC MEA 8000 állítja elő [32].
@@ -554,13 +579,15 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
   „végre kereskedelmi forgalomban kapható” [41]; Nooteboom szerint a MEA8000 1988-ban kapta meg az utódját [30]; a legkorábbi dátumkód,
   amelyet chipen láttunk, 1988 tavaszáról való [28]. Az IPO 1987-es jelentésében viszont az „új
   beszédszintetizátor”, a PCF8200 már benne van a Pocketstemben [35], tehát abban az évben létezett
-  a chip. Mindegyikhez illene, hogy 1985-től létezett papíron, 1987-ben a fejlesztők kezében volt,
-  és 1988-tól adták el nagyobb számban, de ez csak a mi feltevésünk.
-- **Mikor szűnt meg a PCF8200 gyártása.** Valamikor 1993 és 2000 között, és a kivezetése már
-  korábban megkezdődött: 1991 májusában a Philips Nederland közölte a vevőivel, hogy a chip azonnali
-  hatállyal nem szállítható többé [49]. Ez egy ország ellátását keltezi, nem a gyártás végét: a
-  PC-ROBOT kártyán lévő
-  chip 1993 tavaszán készült (lásd 1994-nél). 2000. március 4-én Dale Grover azt írta a Useneten,
+  a chip, és egy ottani hallgató 1987 szeptemberétől dolgozott vele, egy 1985-ös keltezésű Philips
+  laboratóriumi specifikáció alapján [50]. Mindegyikhez illene, hogy 1985-től létezett papíron,
+  1987-ben a fejlesztők kezében volt, és 1988-tól adták el nagyobb számban, de ez csak a mi
+  feltevésünk.
+- **Mikor szűnt meg a PCF8200 gyártása.** Valamikor 1993 és 2000 között. A legkorábbi keltezett
+  jel arra, hogy a chip kifelé tartott, 1991 májusából való: a Philips Nederland ekkor közölte a
+  vevőivel, hogy a chip azonnali hatállyal nem szállítható többé [49]. Ez egyetlen ország ellátását
+  keltezi, semmi többet: a PC-ROBOT kártyán lévő chip 1993 tavaszán készült (lásd 1994-nél). 2000.
+  március 4-én Dale Grover azt írta a Useneten,
   hogy a PCF8200 már nem kapható, „add hozzá a már nem létező egychipes beszédszintetizátorok
   hosszú listájához” (saját fordítás), és hogy a Philips nem válaszolt, amikor egy évvel korábban
   azt kérte, tegyék elérhetővé az alkalmazási jelentést [33].
@@ -741,3 +768,7 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
     Philips Nederland B.V., Marktgroep Components, Eindhoven; ISSN 0924-1787. Az értesítő számai az
     Internet Archive-on: <https://archive.org/details/componenten-kompas>; ez a szám:
     <https://archive.org/download/componenten-kompas/Componenten_Kompas_15_1991_05.pdf>
+50. F. L. C. Winthagen, *Uitbreiding van de pocketstem en ondersteuningsprogrammatuur* (A Pocketstem
+    és a támogató programok bővítése), IPO-Rapport 679, Instituut voor Perceptie Onderzoek,
+    Eindhoven, 1988. december 1.; szakmai gyakorlati beszámoló az Eindhoveni Műszaki Egyetem
+    Villamosmérnöki Karán. <https://pure.tue.nl/ws/files/182955483/IPO_679.pdf>
