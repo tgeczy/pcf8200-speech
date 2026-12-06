@@ -134,7 +134,7 @@ static void emit(pcf8200_bright *b, double *out)
             const double lean = b->lean[q + IN] + (b->lean[q + IN + 1] - b->lean[q + IN]) * frac;
             const double flat = fir(BRIGHT_NOISE_FLAT, 1, BRIGHT_NOISE_TAPS, b->wh + u + NW);
             const double fall = fir(BRIGHT_NOISE_FALL, 1, BRIGHT_NOISE_TAPS, b->wh + u + NW);
-            band = sqrt(dn48) * (lean * flat + (1.0 - lean) * fall);
+            band = sqrt(dn48) * (lean * (BRIGHT_HISS_FLAT * flat) + (1.0 - lean) * fall);
         }
         out[u] = low + BRIGHT_HISS * band;
         if (b->images)          /* the voiced part through the low band's twin: 5 to 9.5 kHz */

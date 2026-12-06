@@ -34,6 +34,10 @@ NOISE_TAPS = 383
 #: 2026-11-29: at 1.0 it was "way too sharp".
 HISS = 0.4
 
+#: The level-to-8-kHz kind of hiss (sz) against the falling kind (s, cs), on top of HISS.  sz alone was heard to
+#: stand out above the voice in the C build; the value is being chosen by ear.
+HISS_FLAT = 1.0
+
 #: The mirror images (the second mode, experimental).  A D/A converter gives the voice's images above 5 kHz: at f,
 #: what the voice has at 10 kHz - f.  The real box lets a little of them out: IMAGE_AT dB down at 6.25 kHz and
 #: IMAGE_SLOPE dB more for each kilohertz, measured on recordings of it.  That slope is kept and the level turned
@@ -114,7 +118,7 @@ def constants(t):
             ("BAND_TAPS", BAND_TAPS), ("FAST_TAPS", len(t["FAST"])), ("NOISE_TAPS", NOISE_TAPS),
             ("SEAM_WIDTH", SEAM[1] - SEAM[0]),
             ("LIVE", 1e-14), ("TILT_OFFSET", 3.0), ("TILT_SPAN", 15.0),
-            ("HISS", HISS), ("SEED_HISS", 0x7A3C59D1), ("IMAGE_TAPS", len(t["IMAGE"])), ("IMAGES", IMAGES)]
+            ("HISS", HISS), ("HISS_FLAT", HISS_FLAT), ("SEED_HISS", 0x7A3C59D1), ("IMAGE_TAPS", len(t["IMAGE"])), ("IMAGES", IMAGES)]
 
 
 ARRAYS = ("UP", "BAND_SEAM", "BAND_HIGH", "BAND_LOW", "FAST", "NOISE_FLAT", "NOISE_FALL", "IMAGE")

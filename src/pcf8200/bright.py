@@ -160,7 +160,8 @@ def render(y, hiss, voiced=None, parts=False):
         flat.add(j, _FLAT[j] * seg)
         fall.add(j, _FALL[j] * seg)
     flat, fall = flat.total(), fall.total()
-    band = np.where(dn48 * T.SEAM_WIDTH >= T.LIVE, np.sqrt(dn48) * (lean48 * flat + (1.0 - lean48) * fall), 0.0)
+    band = np.where(dn48 * T.SEAM_WIDTH >= T.LIVE,
+                    np.sqrt(dn48) * (lean48 * (T.HISS_FLAT * flat) + (1.0 - lean48) * fall), 0.0)
 
     if voiced is None:
         return (low, band) if parts else low + T.HISS * band
