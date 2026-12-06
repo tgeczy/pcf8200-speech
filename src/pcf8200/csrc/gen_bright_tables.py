@@ -34,9 +34,10 @@ NOISE_TAPS = 383
 #: 2026-11-29: at 1.0 it was "way too sharp".
 HISS = 0.4
 
-#: The level-to-8-kHz kind of hiss (sz) against the falling kind (s, cs), on top of HISS.  sz alone was heard to
-#: stand out above the voice in the C build; the value is being chosen by ear.
-HISS_FLAT = 1.0
+#: The level-to-8-kHz kind of hiss (sz) against the falling kind (s, cs), on top of HISS.  At 1.0 sz alone stood
+#: out above the voice ("like a sore thumb", most of all in "csésze"); 9 dB down it blends in.  Chosen by ear,
+#: 2026-12-06, from 1.0, 0.7, 0.5 and 0.35.
+HISS_FLAT = 0.35
 
 #: The mirror images (the second mode, experimental).  A D/A converter gives the voice's images above 5 kHz: at f,
 #: what the voice has at 10 kHz - f.  The real box lets a little of them out: IMAGE_AT dB down at 6.25 kHz and
