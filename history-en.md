@@ -496,6 +496,19 @@ whose reference lists also led us to the 1982 article and patent above [24][25]:
   on the CARiN(tm) system developed by Philips Electronics" [34], and Philips' journal had imagined
   speech in such a system in 1985 [31]. That makes a Philips speech chip in the unit likely. It does
   not prove it.
+- **A car's voice, in the chip's own format** (program). The software says more. The disc that
+  updates these BMW navigation computers, copyright 1999 by VDO Car Communication, holds seven voice
+  files dated 31 May 2000: German, British English, American English, French, Italian, Spanish and
+  Swedish. Each has 93 spoken phrases (the Spanish 94), about 39,000 frames in all, and every phrase
+  is a PCF8200 stream exactly as the data sheet lays it out: the DAC amplitude factor (70h, in some
+  50h), a start pitch, the command 00h 80h, five-byte frames, and the stop command 00h A0h [51]. So
+  speech was encoded for this chip, in seven languages, for BMW's navigation. That is our own reading
+  of the disc. The disc does not say which of the computers plays these files or what chip is on its
+  board. It gives two hints: its release table lists the folder under "MMI93", and its list of system
+  identifiers calls the navigation computer "CC93" and "PHILIPS cctype". The files are named for a
+  male voice, and a guide to these systems says the first computer spoke with a male voice and the
+  second with a female one [51]. That would put them with the first computer, but it is our
+  inference, and we have seen no board.
 - **A 1988 chip.** The PCF8200P photographed there carries the code 8814, the 14th week of 1988 if
   it reads like other Philips date codes [28]. The marking is read from a small photograph.
 
@@ -743,3 +756,8 @@ and its place on this page is not a plan to include it.
     the Pocketstem and its supporting programs), IPO-Rapport 679, Instituut voor Perceptie Onderzoek,
     Eindhoven, 1 December 1988; a placement report for the Faculty of Electrical Engineering of the
     Technical University of Eindhoven. <https://pure.tue.nl/ws/files/182955483/IPO_679.pdf>
+51. BMW navigation software update disc "SW 4-1/00 (V32)", VDO Car Communication Germany GmbH
+    (copyright notice 1999): the voice files in its folder LANGUAGES/0200, and its files
+    MMIRelease.table and ccsysid.lst. The disc is described, and offered, in "BMW E39: Navigation
+    System Upgrades: (Computer, Display, Software, Maps)", E39Source, which is also the guide quoted
+    on the computers' voices. <https://www.e39source.com/blog/nav-guide/>

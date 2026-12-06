@@ -516,6 +516,20 @@ amelynek irodalomjegyzéke a fenti 1982-es cikkhez és szabadalomhoz is elvezete
   vannak használatban, és a rendszer a Philips Electronics által fejlesztett CARiN-ra épül [34], a
   Philips folyóirata pedig már 1985-ben elképzelte a beszédet egy ilyen rendszerben [31]. Ettől
   valószínű, hogy az egységben Philips beszédchip van. Bizonyítani nem bizonyítja.
+- **Egy autó hangja, a chip saját formátumában** (program). A szoftver ennél többet mond. A BMW
+  navigációs számítógépeit frissítő lemezen, amely a VDO Car Communication 1999-es szerzői jogi
+  jelzését viseli, hét hangfájl van, 2000. május 31-i dátummal: német, brit angol, amerikai angol,
+  francia, olasz, spanyol és svéd. Mindegyikben 93 kimondott kifejezés áll (a spanyolban 94),
+  összesen mintegy 39 000 keret, és minden kifejezés pontosan olyan PCF8200-adatfolyam, amilyet az
+  adatlap leír: a DAC erősítési tényezője (70h, néhánynál 50h), egy kezdő hangmagasság, a 00h 80h
+  parancs, ötbájtos keretek, végül a 00h A0h leállító parancs [51]. Vagyis ehhez a chiphez
+  kódoltak beszédet, hét nyelven, a BMW navigációjához. Ez a lemez saját olvasatunk szerinti
+  tartalma. Azt a lemez nem mondja meg, hogy melyik számítógép játssza le ezeket a fájlokat, és
+  azt sem, milyen chip van a lapján. Két utalást ad: a kiadási táblázata a mappát az „MMI93” alatt
+  sorolja fel, a rendszerazonosítók listája pedig a navigációs számítógépet „CC93”-nak és „PHILIPS
+  cctype”-nak nevezi. A fájlok neve férfihangra utal, és egy, ezekről a rendszerekről szóló
+  útmutató szerint az első számítógép férfihangon, a második női hangon beszélt [51]. Ez az első
+  számítógéphez kötné őket, de ez a mi következtetésünk, és a lapot nem láttuk.
 - **Egy 1988-as chip.** Az ott lefényképezett PCF8200P-n a 8814-es kód áll, ami 1988 14. hete, ha
   úgy olvasandó, mint a többi Philips dátumkód [28]. A feliratot egy kis fényképről olvastuk le.
 
@@ -772,3 +786,8 @@ kiadásaiban, és az, hogy itt szerepel, nem jelenti azt, hogy ezt tervezzük.
     és a támogató programok bővítése), IPO-Rapport 679, Instituut voor Perceptie Onderzoek,
     Eindhoven, 1988. december 1.; szakmai gyakorlati beszámoló az Eindhoveni Műszaki Egyetem
     Villamosmérnöki Karán. <https://pure.tue.nl/ws/files/182955483/IPO_679.pdf>
+51. BMW navigációs szoftverfrissítő lemez, „SW 4-1/00 (V32)”, VDO Car Communication Germany GmbH
+    (szerzői jogi jelzés: 1999): a LANGUAGES/0200 mappában lévő hangfájlok, valamint az
+    MMIRelease.table és a ccsysid.lst fájl. A lemezt ismerteti és elérhetővé teszi: „BMW E39:
+    Navigation System Upgrades: (Computer, Display, Software, Maps)”, E39Source; ugyanez az útmutató
+    szól a számítógépek hangjáról is. <https://www.e39source.com/blog/nav-guide/>
