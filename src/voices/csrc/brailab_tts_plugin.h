@@ -1,12 +1,13 @@
 /*
- * brailab_tts_plugin.h -- what sd_brailab asks of an optional voice plug-in.
+ * brailab_tts_plugin.h -- what a front end asks of the optional voice plug-in (first sd_brailab, the Linux module).
  *
  * sd_brailab can offer one more voice, "BraiLab TTS", when a shared library with these six functions is in its
  * data folder (libbrailab_tts.so, or the file BrailabTtsPlugin names).  The plug-in is an optional binary and is
  * not built from this repository; without it the module is exactly what it was.
  *
- * One voice per process, and one thread: every call comes from the thread that called open, and say returns
- * only when the text has been said or the sink has asked for a stop.  The plug-in keeps no thread of its own.
+ * One voice per process, and one caller at a time: the calls may come from different threads (an Android
+ * service opens on one and speaks on another), never two at once, and say returns only when the text has been
+ * said or the sink has asked for a stop.  The plug-in keeps no thread of its own and nothing bound to one.
  * MIT.
  */
 #ifndef BRAILAB_TTS_PLUGIN_H

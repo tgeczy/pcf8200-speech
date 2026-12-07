@@ -44,6 +44,7 @@ class Source(ctypes.Structure):
 
 
 SINK = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(ctypes.c_int16), ctypes.c_int)
+REACHED = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int)
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +61,8 @@ def lib():
     lib.blv_say.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(Settings), ctypes.c_char_p, SINK,
                             ctypes.c_void_p]
     lib.blv_find.argtypes = [ctypes.c_char_p]
+    lib.blv_say_marked.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(Settings), ctypes.c_char_p,
+                                   ctypes.POINTER(ctypes.c_int), ctypes.c_int, SINK, REACHED, ctypes.c_void_p]
     for name in ("blv_time_scale", "blv_pitch_factor", "blv_gain"):
         getattr(lib, name).restype = ctypes.c_double
         getattr(lib, name).argtypes = [ctypes.c_int]
@@ -208,3 +211,56 @@ def test_a_plug_in_that_is_not_there(lib, image, tmp_path):
     assert k and lib.blv_available(k, 0) and not lib.blv_available(k, 4)
     assert lib.blv_why(k, 4) not in (b"", b"this build has no plug-in for it")
     lib.blv_close(k)
+
+
+def say_marked(lib, bank, i, text, marks, stop_at_samples=None):
+    """(the say's answer, the PCM, [(mark, samples heard before it)], the polls with no samples)"""
+    got, events, polls = [], [], [0]
+
+    def sink(user, pcm, n):
+        if n == 0:
+            polls[0] += 1
+            return 0
+        got.append(bytes(ctypes.cast(pcm, ctypes.POINTER(ctypes.c_int16 * n)).contents))
+        return 1 if stop_at_samples is not None and sum(map(len, got)) // 2 >= stop_at_samples else 0
+
+    def reached(user, mark):
+        events.append((mark, sum(map(len, got)) // 2))
+    arr = (ctypes.c_int * len(marks))(*marks)
+    ret = lib.blv_say_marked(bank, i, None, text.encode("utf-8"), arr, len(marks), SINK(sink), REACHED(reached), None)
+    return ret, b"".join(got), events, polls[0]
+
+
+def test_marks_leave_the_utterance_whole(lib, bank, image):
+    """One utterance, so the intonation is the text's own: the audio with marks is the audio without."""
+    raw = TEXT.encode("utf-8")
+    marks = [0, raw.index(b"Ez"), raw.index(b"friss"), len(raw), len(raw) + 50]
+    ret, pcm, events, polls = say_marked(lib, bank, 0, TEXT, marks)
+    whole = direct(lib, image)
+    assert ret == 0 and pcm == whole and polls > 0
+    total = len(whole) // 2
+    assert [m for m, _ in events] == [0, 1, 2, 3, 4]
+    # at the start before any audio, at the end after all of it, between: the text's share of the samples
+    assert events[0][1] == 0 and events[3][1] == total and events[4][1] == total
+    for mark in (1, 2):
+        assert events[mark][1] == int(total * marks[mark] / len(raw))
+    assert events[1][1] < events[2][1]
+
+
+def test_no_marks_is_the_plain_say(lib, bank, image):
+    ret, pcm, events, polls = say_marked(lib, bank, 0, TEXT, [])
+    assert (ret, events, polls) == (0, [], 0) and pcm == direct(lib, image)
+
+
+def test_a_stop_reports_no_mark_beyond_it(lib, bank):
+    raw = TEXT.encode("utf-8")
+    ret, pcm, events, _ = say_marked(lib, bank, 0, TEXT, [0, raw.index(b"Ez"), len(raw)], stop_at_samples=3000)
+    assert ret == 1 and [m for m, _ in events] == [0]
+    # and the next one starts clean
+    ret, pcm, events, _ = say_marked(lib, bank, 0, TEXT, [len(raw)])
+    assert ret == 0 and [m for m, _ in events] == [0]
+
+
+def test_a_text_with_no_sound_gives_its_marks(lib, bank):
+    ret, pcm, events, _ = say_marked(lib, bank, 0, " ", [0, 1])
+    assert ret == 0 and pcm == b"" and events == [(0, 0), (1, 0)]

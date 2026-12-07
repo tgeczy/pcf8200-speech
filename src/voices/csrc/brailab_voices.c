@@ -338,3 +338,73 @@ int blv_say(blv_bank *k, int i, const blv_settings *s, const char *utf8, blv_sin
 #endif
     return extra[v->engine - BLV_EXTRA].say(k->state[v->engine - BLV_EXTRA], row_of(i), s, utf8, sink, user);
 }
+
+/* ---- marks ------------------------------------------------------------------------------------------------------ */
+struct whole {
+    int16_t *pcm;
+    long n, cap;
+    blv_sink sink;
+    void *user;
+    int failed;
+};
+
+static int gather(void *user, const int16_t *pcm, int n)
+{
+    struct whole *w = (struct whole *)user;
+    if (w->n + n > w->cap) {
+        const long cap = (w->n + n) * 2 + 16384;
+        int16_t *grown = (int16_t *)realloc(w->pcm, (size_t)cap * sizeof(int16_t));
+        if (!grown) {
+            w->failed = 1;
+            return 1;
+        }
+        w->pcm = grown;
+        w->cap = cap;
+    }
+    memcpy(w->pcm + w->n, pcm, (size_t)n * sizeof(int16_t));
+    w->n += n;
+    return w->sink(w->user, pcm, 0);                 /* no samples: only "go on?" */
+}
+
+int blv_say_marked(blv_bank *k, int i, const blv_settings *s, const char *utf8, const int *marks, int n_marks,
+                   blv_sink sink, blv_reached reached, void *user)
+{
+    struct whole w;
+    long len, at = 0;
+    int m = 0, ret;
+    if (n_marks <= 0 || !marks || !reached)
+        return blv_say(k, i, s, utf8, sink, user);
+    if (!utf8 || !sink)
+        return -1;
+    memset(&w, 0, sizeof w);
+    w.sink = sink;
+    w.user = user;
+    ret = blv_say(k, i, s, utf8, gather, &w);
+    if (ret != 0 || w.failed) {
+        free(w.pcm);
+        return w.failed ? -1 : ret;
+    }
+    len = (long)strlen(utf8);
+    while (at < w.n || m < n_marks) {
+        /* the next mark's place, and the audio up to it in blocks a sink can take a stop between */
+        long upto = w.n;
+        if (m < n_marks) {
+            const long off = marks[m] < 0 ? 0 : marks[m] > len ? len : marks[m];
+            upto = len > 0 ? (long)((double)w.n * (double)off / (double)len) : 0;
+            if (upto < at)
+                upto = at;
+        }
+        while (at < upto) {
+            const int n = upto - at > 2048 ? 2048 : (int)(upto - at);
+            if (sink(user, w.pcm + at, n)) {
+                free(w.pcm);
+                return 1;
+            }
+            at += n;
+        }
+        if (m < n_marks)
+            reached(user, m++);
+    }
+    free(w.pcm);
+    return 0;
+}

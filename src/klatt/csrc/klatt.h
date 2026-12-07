@@ -13,10 +13,13 @@
 #ifndef KLATT_H
 #define KLATT_H
 
+/* A program that links the player into itself, and wants its names kept to itself, defines KLATT_API empty. */
+#ifndef KLATT_API
 #ifdef _WIN32
 #define KLATT_API __declspec(dllexport)
 #else
 #define KLATT_API __attribute__((visibility("default")))
+#endif
 #endif
 
 #define KLATT_FORMANTS 6

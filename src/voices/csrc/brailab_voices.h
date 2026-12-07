@@ -102,6 +102,22 @@ typedef int (*blv_sink)(void *user, const int16_t *pcm, int n);
  * said.  0: said to the end; 1: the sink stopped it (the next say starts clean); -1: nothing was said. */
 BLV_API int blv_say(blv_bank *k, int i, const blv_settings *s, const char *utf8, blv_sink sink, void *user);
 
+/* Marks: places in the text a screen reader wants to be told of when speech reaches them (SAPI's bookmarks,
+ * NVDA's indexes).  blv_say_marked says the text as ONE utterance, so its intonation is the text's own, and calls
+ * `reached` for each mark, in order, right before the audio at its place goes to the sink.
+ *   marks: byte offsets into utf8, in rising order (a mark past the end is at the end).
+ *   No voice here has marks of its own, so a mark's place is an estimate: its share of the text's bytes, as that
+ *   share of the utterance's samples.  The utterance's length must be known for that, so with marks the whole
+ *   utterance is made before its first sample is handed on; while it is being made the sink is called with 0
+ *   samples from time to time, only to ask whether to go on (so a sink must take n == 0).
+ *   With no marks it IS blv_say: nothing is made ahead, the audio the same sample for sample.
+ * Every mark is reported exactly once when the text is said to the end: one at the very start before any audio,
+ * one at the end after the last; a text that makes no sound gives all its marks at once.  After a stop none of the
+ * marks not yet reached is reported.  Returns as blv_say. */
+typedef void (*blv_reached)(void *user, int mark);
+BLV_API int blv_say_marked(blv_bank *k, int i, const blv_settings *s, const char *utf8, const int *marks, int n_marks,
+                           blv_sink sink, blv_reached reached, void *user);
+
 /* An engine a build compiles in beside the two above.  Its rows' `engine` is filled in on registration. */
 typedef struct {
     blv_info *rows;
