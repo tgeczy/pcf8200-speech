@@ -1,6 +1,7 @@
 /* bls_native.h -- the SAPI engine's side of the BraiLab voice table (src/voices/csrc/brailab_voices.h): talkhun.dll
- * found beside the caller and loaded, the one bank of voices opened from the files of an installation, and a SAPI
- * request's rate, pitch and volume put on the table's scales.  Shared by the engine DLL (brailab_sapi.cpp) and the
+ * found beside the caller and loaded, the one bank of voices opened from the files of an installation, a SAPI
+ * request's rate, pitch and volume put on the table's scales, and the settings the settings program keeps (furcsa,
+ * the sound, intonation) read and handed to a voice that takes them.  Shared by the engine DLL (brailab_sapi.cpp) and the
  * test and build tool (sapi_harness.cpp), so the tool lists the voices with the engine's own loading code.
  *
  * Plain C, Windows only.  MIT.
@@ -21,6 +22,10 @@ typedef struct {
     int (*count)(void);
     const blv_info *(*info)(int i);
     int (*find)(const char *id);
+    int (*plain)(int i);
+    int (*takes_furcsa)(int i);
+    int (*takes_bright)(int i);
+    int (*takes_intonation)(int i);
     void (*defaults)(blv_settings *s);
     blv_bank *(*open)(const blv_source *src);
     void (*close)(blv_bank *k);
@@ -65,8 +70,43 @@ int bls_sapi_pitch(long middle_adj);
 int bls_sapi_volume(int program, int fragment);
 /* Samples at that percentage of themselves, in place, each to the nearest; 100 changes nothing. */
 void bls_scale(int16_t *pcm, int n, int percent);
-/* An utterance's settings: the table's defaults with that rate and pitch. */
-void bls_settings(const bls_api *api, long sapi_rate, long middle_adj, blv_settings *s);
+
+/* The settings SAPI's own requests cannot carry.  The settings program (settings.ps1) keeps them in the registry,
+   this person's (HKEY_CURRENT_USER), as DWORD values of one key -- "Software\BraiLab SAPI" for an installation --
+   and the engine reads them: this person's first, then the machine's (HKEY_LOCAL_MACHINE, which nothing here
+   writes: an administrator's own default for accounts that have set nothing).
+
+     Furcsa       0 | 1        the weird voice                                          default 0
+     Sound        0 | 1 | 2    original | bright | bright with the vowels' mirror images    default 0
+     Intonation   0 | 1        0: each clause held at its start pitch                   default 1
+
+   A value that is not there is its default.  So is a value that is not one of those: another type than DWORD
+   (a hand edit's string), or a number outside the list -- it is passed over, the machine's is looked at, then the
+   default.  So no key at all, a key with nothing in it and a key with damaged values all speak as the table's own
+   defaults do. */
+#define BLS_FURCSA L"Furcsa"
+#define BLS_SOUND L"Sound"
+#define BLS_INTONATION L"Intonation"
+typedef struct {
+    int furcsa, sound, intonation;
+} bls_options;
+void bls_options_defaults(bls_options *o);
+/* One DWORD of `key` (a path below the root, no leading backslash): 0..max, else def, as said above. */
+DWORD bls_setting(const wchar_t *key, const wchar_t *name, DWORD max, DWORD def);
+/* All three.  `how`: BLS_READ; or one of the tests' controls -- BLS_READ_ANY, any type's first four bytes and any
+   number taken as they come (a sound above 2 as 2), BLS_READ_ON, a value that is not there read as 1. */
+enum { BLS_READ, BLS_READ_ANY, BLS_READ_ON };
+void bls_options_read(const wchar_t *key, bls_options *o, int how);
+
+/* What a row of the table takes of them (blv_takes_...): the table's answer, never worked out here. */
+typedef struct {
+    int furcsa, bright, intonation;
+} bls_takes;
+/* An utterance's settings: the table's defaults with that rate and pitch, and of the options what the row takes.
+   `sound` is handed over on its own: it decides the sample rate, which SAPI is told once, so the engine keeps the
+   one an engine object began with (brailab_sapi.cpp) rather than the one in the registry now. */
+void bls_settings(const bls_api *api, long sapi_rate, long middle_adj, const bls_takes *takes, const bls_options *o,
+                  int sound, blv_settings *s);
 
 #ifdef __cplusplus
 }

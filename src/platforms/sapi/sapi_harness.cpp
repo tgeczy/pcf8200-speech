@@ -4,14 +4,18 @@
  * installed.
  *
  *   sapi_harness.exe list <arch folder> <data folder>
- *       The voices an installation can make, by the engine's own loading code (bls_native.c): one line each,
- *       UTF-8, "id<TAB>English name<TAB>language<TAB>Hungarian name<TAB>sample rate".  A voice that cannot be made
- *       goes to stderr with the reason.  build.ps1 writes voices.txt from this.
+ *       The voices an installation offers, by the engine's own loading code (bls_native.c): the table's PLAIN
+ *       voices that can be made (blv_plain; a furcsa or bright form is a setting of its plain voice, never a voice
+ *       of its own here), one line each, UTF-8: "id<TAB>English name<TAB>language<TAB>Hungarian name<TAB>sample
+ *       rate<TAB>takes furcsa<TAB>takes bright<TAB>takes intonation" -- the rate with no settings, the last three
+ *       0 or 1 as the table answers (blv_takes_...), for the settings program.  A voice that cannot be made goes to
+ *       stderr with the reason.  build.ps1 writes voices.txt from this.
  *
  *   sapi_harness.exe say <arch folder> <data folder> <job file> <output folder>
- *       The reference: blv_say itself.  One line a text, tab-separated: voice id, then the table's rate, pitch and
- *       volume (0-100; a "-" for the rate: no settings at all, the table's defaults), then the text.  The samples
- *       go to <folder>\ref_<k>.pcm and a line to stdout: "ref <k> ret=<blv_say's> rate=<Hz> bytes=<n>".
+ *       The reference: blv_say itself, on any row of the table.  One line a text, tab-separated: voice id, then
+ *       the table's rate, pitch and volume (0-100; a "-" for the rate: no settings at all, the table's defaults),
+ *       its intonation, furcsa and bright, then the text.  The samples go to <folder>\ref_<k>.pcm and a line to
+ *       stdout: "ref <k> ret=<blv_say's> rate=<Hz> bytes=<n>".
  *
  *   sapi_harness.exe speak <brailab_sapi.dll> <job file> <output folder>
  *       The development DLL loaded from its path, its class factory taken from DllGetClassObject, the engine given a
@@ -24,7 +28,15 @@
  *
  *       The job: one request per line, UTF-8, tab-separated --
  *           voice id, SAPI rate (-10..10), SAPI volume (0..100), BRAILAB_SAPI_TEST_BREAK for this request ("-" for
- *           none), how the site takes writes, its actions, then one field per fragment.
+ *           none), how the site takes writes, its actions, the settings, then one field per fragment.
+ *         settings:  - or "<before>;<between>": what is written to the settings key before the engine object is
+ *                    made, and between GetOutputFormat and Speak (the settings program changing something while a
+ *                    program speaks).  Each a comma list of Name=N (a DWORD), Name=s:text (a string: a damaged
+ *                    value), Name=q:N (a QWORD: another), Name=x (the value taken away), "clear" (the whole key
+ *                    taken away), "empty" (the key made, nothing in it) and, before only, "keep": the engine
+ *                    object of the line before is kept -- no new object, no SetObjectToken -- and asked its
+ *                    format again.  The key is the one BRAILAB_SAPI_SETTINGS_KEY names, under HKEY_CURRENT_USER,
+ *                    where the development engine reads; with none named nothing is written and the line fails.
  *         writes:    all | max=N (at most N bytes of each Write are taken) | zero=K (each block is refused K times
  *                    first: a Write that takes nothing, Windows 7's full buffer) | unsaid (every block is taken and
  *                    the count is left as the engine set it: System.Speech's site)
@@ -100,7 +112,9 @@ static int table(int argc, wchar_t **argv, bool say) {
         for (int i = 0; i < api.count(); i++) {
             const blv_info *v = api.info(i);
             if (!api.available(bank, i)) { fprintf(stderr, "not here: %s: %s\n", v->id, api.why(bank, i)); continue; }
-            printf("%s\t%s\t%s\t%s\t%d\n", v->id, v->name, v->lang, v->name_hu, api.sample_rate(bank, i, 0));
+            if (api.plain(i) != i) continue;         /* a form: a setting of its plain voice */
+            printf("%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\n", v->id, v->name, v->lang, v->name_hu,
+                   api.sample_rate(bank, i, 0), api.takes_furcsa(i), api.takes_bright(i), api.takes_intonation(i));
             listed++;
         }
         return listed ? 0 : 1;
@@ -111,13 +125,16 @@ static int table(int argc, wchar_t **argv, bool say) {
     int k = 0;
     for (const std::string &line : lines) {
         std::vector<std::string> f = split(line, '\t');
-        if (f.size() < 5) continue;
+        if (f.size() < 8) continue;
         const int i = api.find(f[0].c_str());
         blv_settings s; api.defaults(&s);
         const bool plain = f[1] == "-";
-        if (!plain) { s.rate = atoi(f[1].c_str()); s.pitch = atoi(f[2].c_str()); s.volume = atoi(f[3].c_str()); }
+        if (!plain) {
+            s.rate = atoi(f[1].c_str()); s.pitch = atoi(f[2].c_str()); s.volume = atoi(f[3].c_str());
+            s.intonation = atoi(f[4].c_str()); s.furcsa = atoi(f[5].c_str()); s.bright = atoi(f[6].c_str());
+        }
         std::vector<int16_t> pcm;
-        const int ret = api.say(bank, i, plain ? 0 : &s, f[4].c_str(), collect, &pcm);
+        const int ret = api.say(bank, i, plain ? 0 : &s, f[7].c_str(), collect, &pcm);
         wchar_t out[MAX_PATH];
         _snwprintf(out, MAX_PATH, L"%ls\\ref_%d.pcm", argv[5], k);
         FILE *o = _wfopen(out, L"wb");
@@ -239,6 +256,40 @@ public:
     STDMETHODIMP CompleteSkip(long n) { skips.push_back(n); skip_done = true; return S_OK; }
 };
 
+/* One part of a line's settings field, written to the test's own key (BRAILAB_SAPI_SETTINGS_KEY, under
+ * HKEY_CURRENT_USER).  False when something was to be written and no key is named, or the registry refused. */
+static bool write_settings(const std::string &part) {
+    wchar_t key[256];
+    bool ok = true;
+    for (const std::string &a : split(part, ',')) {
+        if (a.empty() || a == "keep") continue;
+        if (GetEnvironmentVariableW(L"BRAILAB_SAPI_SETTINGS_KEY", key, 256) - 1u >= 255u) return false;
+        if (a == "clear") { RegDeleteTreeW(HKEY_CURRENT_USER, key); continue; }
+        HKEY h;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, key, 0, 0, 0, KEY_WRITE, 0, &h, 0) != ERROR_SUCCESS) return false;
+        size_t eq = a.find('=');
+        if (a != "empty" && eq != std::string::npos) {
+            std::wstring name = wide(a.substr(0, eq));
+            std::string v = a.substr(eq + 1);
+            LONG r;
+            if (v == "x") { r = RegDeleteValueW(h, name.c_str()); if (r == ERROR_FILE_NOT_FOUND) r = ERROR_SUCCESS; }
+            else if (!v.compare(0, 2, "s:")) {
+                std::wstring text = wide(v.substr(2));
+                r = RegSetValueExW(h, name.c_str(), 0, REG_SZ, (const BYTE *)text.c_str(), (DWORD)((text.size() + 1) * 2));
+            } else if (!v.compare(0, 2, "q:")) {
+                unsigned long long q = _strtoui64(v.c_str() + 2, 0, 10);
+                r = RegSetValueExW(h, name.c_str(), 0, REG_QWORD, (const BYTE *)&q, sizeof q);
+            } else {
+                DWORD d = (DWORD)strtoul(v.c_str(), 0, 10);
+                r = RegSetValueExW(h, name.c_str(), 0, REG_DWORD, (const BYTE *)&d, sizeof d);
+            }
+            if (r != ERROR_SUCCESS) ok = false;
+        }
+        RegCloseKey(h);
+    }
+    return ok;
+}
+
 static int speak(wchar_t **argv) {
     CoInitializeEx(0, COINIT_MULTITHREADED);
     HMODULE dll = LoadLibraryExW(argv[2], 0, LOAD_WITH_ALTERED_SEARCH_PATH);
@@ -255,18 +306,35 @@ static int speak(wchar_t **argv) {
     if (!job_lines(argv[3], lines)) return 1;
     LARGE_INTEGER qpf; QueryPerformanceFrequency(&qpf);
     int k = 0;
+    /* the engine object: a new one for each line, as a program that chooses the voice anew gets one, unless the
+     * line keeps the one before (a program that goes on speaking with the voice it has) */
+    ISpTTSEngine *engine = 0;
+    ISpObjectWithToken *with = 0;
+    Token *tok = 0;
+    HRESULT made = E_FAIL;
     for (const std::string &line : lines) {
         std::vector<std::string> f = split(line, '\t');
-        if (f.size() < 6) continue;
+        if (f.size() < 7) continue;
         SetEnvironmentVariableA("BRAILAB_SAPI_TEST_BREAK", f[3] == "-" ? 0 : f[3].c_str());
-        ISpTTSEngine *engine = 0;
-        ISpObjectWithToken *with = 0;
-        HRESULT hr = factory->CreateInstance(0, IID_ISpTTSEngine, (void **)&engine);
-        Token *tok = new Token(wide(f[0]));
-        if (SUCCEEDED(hr)) hr = engine->QueryInterface(IID_ISpObjectWithToken, (void **)&with);
-        if (SUCCEEDED(hr)) hr = with->SetObjectToken(tok);
+        std::vector<std::string> set = split(f[6] == "-" ? "" : f[6], ';');
+        set.resize(2);
+        bool keep = false;
+        for (const std::string &a : split(set[0], ',')) if (a == "keep") keep = true;
+        if (!write_settings(set[0])) { fputs("the settings could not be written (BRAILAB_SAPI_SETTINGS_KEY?)\n", stderr); return 1; }
+        if (!keep || !engine) {
+            if (with) with->Release();
+            if (engine) engine->Release();
+            if (tok) tok->Release();
+            engine = 0; with = 0;
+            made = factory->CreateInstance(0, IID_ISpTTSEngine, (void **)&engine);
+            tok = new Token(wide(f[0]));
+            if (SUCCEEDED(made)) made = engine->QueryInterface(IID_ISpObjectWithToken, (void **)&with);
+            if (SUCCEEDED(made)) made = with->SetObjectToken(tok);
+        }
+        HRESULT hr = made;
         GUID fmt; WAVEFORMATEX *wfx = 0;
         if (SUCCEEDED(hr)) hr = engine->GetOutputFormat(0, 0, &fmt, &wfx);
+        if (!write_settings(set[1])) { fputs("the settings could not be written (BRAILAB_SAPI_SETTINGS_KEY?)\n", stderr); return 1; }
         Site site;
         site.rate = atol(f[1].c_str());
         site.volume = (USHORT)atoi(f[2].c_str());
@@ -283,12 +351,12 @@ static int speak(wchar_t **argv) {
             }
         }
         /* the fragments as given */
-        std::vector<SPVTEXTFRAG> many(f.size() - 6);
+        std::vector<SPVTEXTFRAG> many(f.size() - 7);
         std::vector<std::wstring> texts(many.size());
         if (!many.empty()) memset(&many[0], 0, many.size() * sizeof many[0]);
         ULONG src = 0;
         for (size_t i = 0; i < many.size(); i++) {
-            const std::string &g = f[6 + i];
+            const std::string &g = f[7 + i];
             SPVTEXTFRAG &x = many[i];
             x.State.Volume = 100;                    /* what SAPI puts in a fragment no <volume> reached */
             if (g[0] == 'B') {
@@ -331,11 +399,11 @@ static int speak(wchar_t **argv) {
                events.empty() ? "-" : events.c_str(), skips.empty() ? "-" : skips.c_str());
         fflush(stdout);
         if (wfx) CoTaskMemFree(wfx);
-        if (with) with->Release();
-        if (engine) engine->Release();
-        tok->Release();
         k++;
     }
+    if (with) with->Release();
+    if (engine) engine->Release();
+    if (tok) tok->Release();
     factory->Release();
     return 0;
 }

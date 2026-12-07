@@ -108,4 +108,6 @@ def test_a_folders_voice_is_in_the_table_and_speaks(tmp_path):
     rows = table(tmp_path, registry, p["sources"] + ["-I" + i for i in p["include"]] + p["cflags"])
     assert rows[0] == ["rows 1"]
     # the first registered engine is 2; three letters are three cycles of 440 Hz at 8000: 3 * 18 samples
-    assert rows[1] == ["beep:beep", "Beep (test)", "en", "", "2", "8000", "0", "54"]
+    assert rows[1][:8] == ["beep:beep", "Beep (test)", "en", "", "2", "8000", "0", "54"]
+    # a registered engine's row is a plain voice (its own row, 0 in this build) and takes none of the three settings
+    assert rows[1][8:] == ["0", "000"]

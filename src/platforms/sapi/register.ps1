@@ -1,6 +1,7 @@
 param([switch]$Register, [switch]$Unregister, [switch]$Dev)
 # Voice tokens for the BraiLab SAPI engine: the COM class (both DLL bitnesses) and one token per voice in voices.txt
-# (the voices this stage can make, listed by the engine's own loading code at build time), in both registry views.
+# (the plain voices this stage can make, listed by the engine's own loading code at build time; furcsa and the bright
+# sound are settings of a voice, kept by settings.ps1, and get no token), in both registry views.
 # A trimmed fork of ssi263-speech's sapi/register.ps1.
 #
 # PowerShell 2.0's dialect on purpose (stock Windows 7): no $PSScriptRoot, the 32-bit view written directly.  And
@@ -48,6 +49,8 @@ function Unregister-Plan {
     return ,$plan
 }
 
+# Every token of this engine, by its prefix and not by today's voice list: a token an earlier build registered for a
+# voice this one no longer lists goes too (test_unregister.ps1).
 function Remove-Voices {
     foreach ($view in $views) {
         if (!(Test-Path $view)) { continue }
@@ -91,8 +94,9 @@ if (Test-Path $sys32) {
 }
 
 # The voices, as the engine's loading code listed them from this stage when it was built (build.ps1, voices.txt):
-# "id<TAB>English name<TAB>language<TAB>Hungarian name<TAB>sample rate", UTF-8.  Only what the stage can make is
-# in the list, so a voice whose plug-in is not installed gets no token.
+# "id<TAB>English name<TAB>language<TAB>Hungarian name<TAB>sample rate", UTF-8, and after those what the voice takes
+# of the settings, which is settings.ps1's to read.  Only what the stage can make is in the list, so a voice whose
+# plug-in is not installed gets no token.
 $listing = [System.IO.File]::ReadAllText((Join-Path $stage 'voices.txt'), [System.Text.Encoding]::UTF8)
 $voices = @($listing -split "`r?`n" | Where-Object { $_ -match "`t" })
 if ($voices.Count -eq 0) { throw 'voices.txt lists no voices' }

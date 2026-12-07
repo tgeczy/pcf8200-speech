@@ -1,6 +1,7 @@
 /* The BraiLab voices as a SAPI 5 engine, 32- and 64-bit: the BraiLab PC's own program on an emulated 8086 through a
- * model of its chip, the Philips PCF8200 (its plain, furcsa and bright rows), and the software reconstruction where
- * its plug-in is installed.
+ * model of its chip, the Philips PCF8200, and the software reconstruction where its plug-in is installed.  Two
+ * voices, the table's plain ones: furcsa and the sound (original, bright) are settings of the first, kept by the
+ * settings program and read here.
  *
  * A fork of ssi263-speech's sapi/ssi263_sapi.cpp (itself outspoken-nvda's, itself panthera-speech's), which is where
  * the lessons about SAPI's contract live: only Speak/SpellOut/Pronounce fragments are assembled -- JAWS sends each
@@ -32,6 +33,14 @@
  *     however many bookmarks stand in it).  None is sent after a stop;
  *   - each request ends with 50 ms of silence (a program that closes the device the moment Speak returns would cut
  *     the last sound).
+ *
+ * The settings (bls_native.h; test_sapi_settings.py holds each): furcsa and intonation are read when a request
+ * begins, so a change in the settings program is heard in the next thing spoken.  The sound is not: it decides the
+ * sample rate (10 kHz, or 48 kHz bright), and SAPI is told an engine object's format once and writes every request
+ * of that object in it.  So the sound is read once, when SAPI gives the object its voice (SetObjectToken), and the
+ * object keeps it -- the format it declares and the samples it writes -- whatever the registry says later; a change
+ * is heard when a program next chooses the voice.  A voice takes of the three what the table says it takes
+ * (blv_takes_...): the reconstruction none.
  *
  * MIT.
  */
@@ -77,18 +86,41 @@ static const DWORD WRITE_DEADLINE_MS = 120000;
 static const DWORD PAD_MS = 50, SLICE_MS = 40;
 
 /* The diagnostic log -- off unless somebody asks for it: `Diagnostics` (a DWORD, 1) under HKCU or HKLM
- * "Software\BraiLab SAPI".  It writes measurements only, never a word of anybody's text, to
+ * "Software\BraiLab SAPI", the settings program's "Write a diagnostic log".  It writes measurements only, never a word of anybody's text, to
  * %TEMP%\brailab_sapi.log, and starts the file over at 4 MB. */
 static const DWORD LOG_CAP = 4u * 1024u * 1024u;
 
-static DWORD setting_dword(const wchar_t *name, DWORD def) {
-    const HKEY roots[] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
-    for (int r = 0; r < 2; r++) {
-        DWORD v = 0, size = sizeof v, type = 0;
-        if (RegGetValueW(roots[r], SETTINGS_KEY, name, RRF_RT_REG_DWORD, &type, &v, &size) == ERROR_SUCCESS)
-            return v;
-    }
-    return def;
+/* The key the settings are read from, this person's and then the machine's (bls_native.c).  The development build
+ * takes the one BRAILAB_SAPI_SETTINGS_KEY names, so each test has its own and none reads anybody's settings. */
+static const wchar_t *settings_key() {
+#ifdef BRAILAB_SAPI_DEV
+    static wchar_t own[256];
+    if (GetEnvironmentVariableW(L"BRAILAB_SAPI_SETTINGS_KEY", own, 256) - 1u < 255u) return own;
+#endif
+    return SETTINGS_KEY;
+}
+/* `Diagnostics`, 0 or 1 as the settings program writes it, read as every setting is (bls_setting). */
+static bool diagnostics_on() {
+    return bls_setting(settings_key(), L"Diagnostics", 1, 0) != 0;
+}
+
+/* The tests' controls: BRAILAB_SAPI_TEST_BREAK names one fault put back (the development build only). */
+static bool broken(const char *what) {
+#ifdef BRAILAB_SAPI_DEV
+    char brk[24]={0};
+    DWORD n=GetEnvironmentVariableA("BRAILAB_SAPI_TEST_BREAK",brk,sizeof brk);
+    return n&&n<sizeof brk&&!strcmp(brk,what);
+#else
+    (void)what; return false;
+#endif
+}
+
+/* The settings as they are now (furcsa, the sound, intonation).  Controls: "settings-off", none is read (the engine
+ * before it had any); "settings-any", read with no look at a value's type or range; "settings-on", a value that is
+ * not there read as 1. */
+static void options_now(bls_options *o) {
+    if(broken("settings-off")){bls_options_defaults(o);return;}
+    bls_options_read(settings_key(),o,broken("settings-any")?BLS_READ_ANY:broken("settings-on")?BLS_READ_ON:BLS_READ);
 }
 
 static void logline(const wchar_t *fmt, ...) {
@@ -99,7 +131,7 @@ static void logline(const wchar_t *fmt, ...) {
     if (n >= MAX_PATH) return;
 #endif
     if (!n) {
-        if (!setting_dword(L"Diagnostics", 0)) return;
+        if (!diagnostics_on()) return;
         n = GetEnvironmentVariableW(L"TEMP", path, MAX_PATH);
         if (!n || n >= MAX_PATH - 24) return;
         lstrcatW(path, L"\\brailab_sapi.log");
@@ -167,7 +199,11 @@ static blv_bank *g_bank;
 static bool g_failed;              /* the library would not load: said once in the log, never retried per keystroke */
 /* What choosing a voice needs of each row of the table, read once when the bank is opened -- no utterance can be
  * running then -- so that afterwards nothing but an utterance, under g_speak, calls into the table. */
-struct Row { std::string id, why; bool available; int rate, engine, furcsa, bright; };
+struct Row {
+    std::string id, why; bool available; int engine, furcsa, bright;
+    bls_takes takes;               /* which settings the row takes: the table's answer (blv_takes_...) */
+    int rate[3];                   /* the rate it speaks at for each sound, 0 1 2 (the same three where it takes none) */
+};
 static std::vector<Row> g_rows;
 
 /* Scoped, so an exception unwinding out releases the lock instead of abandoning it -- an abandoned critical
@@ -205,9 +241,15 @@ static bool voices_ready() {
         r.id = v->id; r.engine = v->engine; r.furcsa = v->furcsa; r.bright = v->bright;
         r.available = g_api.available(bank, i) != 0;
         r.why = g_api.why(bank, i);
-        /* the rate it speaks at with this engine's settings (the row's own: 10 kHz, 48 kHz for a bright row, the
-         * plug-in's): declared to SAPI as it is.  This engine has no resampler. */
-        r.rate = r.available ? g_api.sample_rate(bank, i, 0) : 0;
+        r.takes.furcsa = g_api.takes_furcsa(i); r.takes.bright = g_api.takes_bright(i);
+        r.takes.intonation = g_api.takes_intonation(i);
+        /* the rate it speaks at for each sound, asked of the table (10 kHz; 48 kHz bright; the plug-in's own,
+         * whatever the sound): declared to SAPI as it is.  This engine has no resampler, and no rate of its own. */
+        for (int b = 0; b < 3; b++) {
+            blv_settings s; g_api.defaults(&s);
+            if (r.takes.bright) s.bright = b;
+            r.rate[b] = r.available ? g_api.sample_rate(bank, i, &s) : 0;
+        }
         g_rows.push_back(r);
     }
     g_bank = bank;
@@ -402,11 +444,25 @@ static void say_reached(void *user,int mark) {
     }catch(...){}
 }
 
+/* What a row takes, and its rate for a sound.  "settings-all": a control -- the settings given to every voice as
+ * though each were the BraiLab PC's, the rate taken from that voice's too, instead of asking the table. */
+static bls_takes takes(const Row &r) {
+    if(broken("settings-all")){bls_takes all={1,1,1};return all;}
+    return r.takes;
+}
+static int rate_of(int row,int sound) {
+    if(broken("settings-all"))
+        for(size_t k=0;k<g_rows.size();k++)
+            if(g_rows[k].takes.bright&&g_rows[k].available)return g_rows[k].rate[sound];
+    return g_rows[row].rate[sound];
+}
+
 class Engine : public ISpTTSEngine, public ISpObjectWithToken {
     LONG refs; ISpObjectToken *token;
-    int voice; DWORD voiceRate;    /* the token's row of the table, and the rate it speaks at */
+    int voice;                     /* the token's row of the table */
+    int sound; DWORD voiceRate;    /* the sound this object speaks with, read once, and the rate that sound is at */
 public:
-    Engine():refs(1),token(0),voice(-1),voiceRate(0){InterlockedIncrement(&g_objects);}
+    Engine():refs(1),token(0),voice(-1),sound(0),voiceRate(0){InterlockedIncrement(&g_objects);}
     ~Engine(){if(token)token->Release();InterlockedDecrement(&g_objects);}
     STDMETHODIMP QueryInterface(REFIID i,void **p){
         if(!p)return E_POINTER; *p=0;
@@ -427,11 +483,19 @@ public:
             if(!voices_ready())return HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND);
             int i=-1;
             for(size_t k=0;k<g_rows.size();k++)if(g_rows[k].id==id){i=(int)k;break;}
-            if(i<0||!g_rows[i].available||g_rows[i].rate<=0){
+            if(i<0||!g_rows[i].available||g_rows[i].rate[0]<=0){
                 logline(L"%hs: %hs",id.c_str(),i<0?"no such voice in this build":g_rows[i].why.c_str());
                 return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
             }
-            voice=i; voiceRate=(DWORD)g_rows[i].rate;
+            /* The sound, here and nowhere else: this object declares its rate and speaks at it for as long as it
+             * lives, so a change in the settings program between GetOutputFormat and Speak, or between two
+             * requests, can put no audio at a rate SAPI was not told of.  It is heard when a program next
+             * chooses the voice (a new object). */
+            bls_options o; options_now(&o);
+            int snd=takes(g_rows[i]).bright?o.sound:0;
+            if(rate_of(i,snd)<=0)snd=0;
+            voice=i; sound=snd; voiceRate=(DWORD)rate_of(i,snd);
+            logline(L"voice chosen: %hs sound=%d rate=%lu",id.c_str(),sound,(unsigned long)voiceRate);
         }catch(...){return E_FAIL;}
         token=t;t->AddRef();return S_OK;}
     STDMETHODIMP GetObjectToken(ISpObjectToken **t){if(!t)return E_POINTER;*t=token;if(token)token->AddRef();return token?S_OK:S_FALSE;}
@@ -453,21 +517,26 @@ public:
          * dies of it. */
         try {
             if(!token||!site)return E_UNEXPECTED;
-            /* SAPI hands back the format GetOutputFormat declared.  Anything else is refused: the voice has one
+            int snd=sound; DWORD rate=voiceRate;         /* this object's, from SetObjectToken */
+            if(broken("sound-live")){                    /* a control: the sound as the registry has it now */
+                bls_options o; options_now(&o);
+                snd=takes(g_rows[voice]).bright?o.sound:0; rate=(DWORD)rate_of(voice,snd);
+            }
+            /* SAPI hands back the format GetOutputFormat declared.  Anything else is refused: the object has one
              * rate, and audio written at a rate SAPI was not told of would play at the wrong speed. */
-            if(wfx&&(wfx->wFormatTag!=WAVE_FORMAT_PCM||wfx->nSamplesPerSec!=voiceRate||wfx->nChannels!=1
+            if(wfx&&(wfx->wFormatTag!=WAVE_FORMAT_PCM||wfx->nSamplesPerSec!=rate||wfx->nChannels!=1
                      ||wfx->wBitsPerSample!=16)){
                 logline(L"speak: SAPI asked for %lu Hz, %u channels, %u bits; this voice speaks %lu Hz mono 16-bit",
                         (unsigned long)wfx->nSamplesPerSec,(unsigned)wfx->nChannels,(unsigned)wfx->wBitsPerSample,
-                        (unsigned long)voiceRate);
+                        (unsigned long)rate);
                 return E_INVALIDARG;
             }
-            return speakInner(frags,site,voiceRate);
+            return speakInner(frags,site,rate,snd);
         } catch(...) {
             return E_FAIL;
         }
     }
-    HRESULT speakInner(const SPVTEXTFRAG *frags,ISpTTSEngineSite *site,DWORD outRate){
+    HRESULT speakInner(const SPVTEXTFRAG *frags,ISpTTSEngineSite *site,DWORD outRate,int snd){
         /* Timing for the diagnostic log: SAPI's call to our first audio, and to the end -- what the engine adds,
          * apart from the playback buffering of the program that asked. */
         LARGE_INTEGER qpf,qt0,qfirst; QueryPerformanceFrequency(&qpf); QueryPerformanceCounter(&qt0); qfirst.QuadPart=0;
@@ -541,6 +610,8 @@ public:
         long sapiRate=0; if(FAILED(site->GetRate(&sapiRate)))sapiRate=0;
         USHORT sapiVolume=100; if(FAILED(site->GetVolume(&sapiVolume))||sapiVolume>100)sapiVolume=100;
         if(flat)sapiVolume=100;
+        /* Furcsa and intonation as they are now: read once a request, so every utterance of it has the same. */
+        bls_options opts; options_now(&opts);
         int idx=voice;
 #ifdef BRAILAB_SAPI_DEV
         if(!strcmp(brk,"voice")){                    /* a control: the plain row and its furcsa row swapped */
@@ -551,6 +622,10 @@ public:
             }
         }
 #endif
+        /* ... and of them what this voice takes: the rest stay the table's defaults, in the voice and in the log */
+        const bls_takes tk=takes(g_rows[idx]);
+        if(!tk.furcsa)opts.furcsa=0;
+        if(!tk.intonation)opts.intonation=1;
         /* One utterance at a time, whichever engine object asks.  A request that is told to stop while it waits
          * its turn ends there. */
         struct Turn {
@@ -611,7 +686,7 @@ public:
              * defaults, and its volume is a share of what the voice then makes. */
             blv_settings s;
             long r=sapiRate+g.rateAdj;
-            bls_settings(&g_api,r,g.middle,&s);
+            bls_settings(&g_api,r,g.middle,&tk,&opts,snd,&s);
             const int volume=bls_sapi_volume((int)sapiVolume,g.vol);
 #ifdef BRAILAB_SAPI_DEV
             if(!strcmp(brk,"map"))s.rate=s.rate<=50?s.rate+5:s.rate-5;       /* a control: the rate a step off */
@@ -732,9 +807,9 @@ public:
         LARGE_INTEGER qend; QueryPerformanceCounter(&qend);
         unsigned firstMs=qfirst.QuadPart?(unsigned)((qfirst.QuadPart-qt0.QuadPart)*1000/qpf.QuadPart):0;
         unsigned endMs=(unsigned)((qend.QuadPart-qt0.QuadPart)*1000/qpf.QuadPart);
-        logline(L"speak done: voice=%hs rate=%lu chars=%u marks=%u bytes-written=%u ok=%d aborted=%d first-audio=%ums end=%ums",
-                g_rows[idx].id.c_str(),(unsigned long)outRate,(unsigned)nchars,(unsigned)nmarks,(unsigned)total,
-                ok?1:0,aborted?1:0,firstMs,endMs);
+        logline(L"speak done: voice=%hs rate=%lu furcsa=%d sound=%d intonation=%d chars=%u marks=%u bytes-written=%u ok=%d aborted=%d first-audio=%ums end=%ums",
+                g_rows[idx].id.c_str(),(unsigned long)outRate,opts.furcsa,snd,opts.intonation,
+                (unsigned)nchars,(unsigned)nmarks,(unsigned)total,ok?1:0,aborted?1:0,firstMs,endMs);
         return aborted||ended||ok?S_OK:E_FAIL;
     }
 };

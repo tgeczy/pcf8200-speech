@@ -1,7 +1,8 @@
 param([string]$Stage = "", [switch]$Dev, [string[]]$Plugin = @(),
       [Parameter(ValueFromRemainingArguments = $true)][string[]]$MorePlugins = @())
 # Stage the BraiLab SAPI engine: both DLL bitnesses, each beside the native voices of its width (talkhun.dll), the
-# BraiLab PC's program those voices run (data\TALKHUN0.COM), the licences, and the voice list register.ps1 registers.
+# BraiLab PC's program those voices run (data\TALKHUN0.COM), the licences, the voice list register.ps1 registers
+# (the table's plain voices), and the settings dialog with its launchers.
 # No Python at run time and no helper process: the voices run in the caller's process (brailab_sapi.cpp).
 # Template: ssi263-speech's sapi/build.ps1.
 #
@@ -63,6 +64,23 @@ foreach ($arch in "x86","x64") {
   # the engine driven as SAPI drives it, and the voice table listed with the engine's loading code (sapi_harness.cpp)
   & $cl /nologo /EHsc /O2 /MT /W3 $defs $inc (Join-Path $PSScriptRoot "sapi_harness.cpp") (Join-Path $PSScriptRoot "bls_native.c") "/Fe$tools\$arch\sapi_harness.exe" "/Fo$obj\" /link $lib ole32.lib advapi32.lib
   if ($LASTEXITCODE) { throw "$arch SAPI harness build failed ($LASTEXITCODE)" }
+  # The console-free way into the settings dialog: a GUI-subsystem launcher, so no console flashes and steals focus
+  # (settings_launcher.c).  One of each width, so each Windows runs its native PowerShell: the x86 launcher on a
+  # 64-bit Windows would start the 32-bit one.  The installer puts the right one in place under one name.
+  $launcher = if ($arch -eq "x86") { "brailab_settings_x86.exe" } else { "brailab_settings.exe" }
+  & $cl /nologo /O2 /MT /W3 $inc (Join-Path $PSScriptRoot "settings_launcher.c") "/Fe$Stage\$launcher" "/Fo$obj\" /link /SUBSYSTEM:WINDOWS $lib user32.lib kernel32.lib
+  if ($LASTEXITCODE) { throw "$arch settings launcher build failed ($LASTEXITCODE)" }
+  $bytes = [IO.File]::ReadAllBytes((Join-Path $Stage $launcher))
+  $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3c) + 4)
+  if ($machine -ne $(if ($arch -eq "x86") { 0x14c } else { 0x8664 })) { throw "$launcher is not an $arch program" }
+  if ($Dev) {
+    # A stand-in for the reconstruction's plug-in, for the tests only (test\tts_stand_in.c: tones, no voice): beside
+    # the test tool, never in a stage.  test_sapi_plugin.py puts it beside a copy of the engine.
+    $standIn = Join-Path $tools "$arch\stand-in"
+    New-Item -ItemType Directory -Force $standIn | Out-Null
+    & $cl /nologo /O2 /MT /W3 /LD $inc "/I$repo\src\voices\csrc" (Join-Path $PSScriptRoot "test\tts_stand_in.c") "/Fe$standIn\brailab_tts.dll" "/Fo$obj\" /link "/DEF:$PSScriptRoot\test\tts_stand_in.def" "/IMPLIB:$obj\tts_stand_in.lib" $lib
+    if ($LASTEXITCODE) { throw "$arch stand-in plug-in build failed ($LASTEXITCODE)" }
+  }
   # the voices of this width, never older than their sources (build_native.py's own list of them)
   $voices = Join-Path $repo "src\talkhun_emu\_bin\$arch\talkhun.dll"
   if (!(Test-Path $voices)) { throw "$voices is missing: run python src\talkhun_emu\csrc\build_native.py first" }
@@ -107,8 +125,9 @@ foreach ($dll in Get-ChildItem -Recurse $Stage -Filter *.dll) {
   if ($bad.Count) { throw "$($dll.FullName) imports $($bad -join ', '): not a static-CRT build" }
   Write-Host "   $($dll.FullName.Substring($Stage.Length + 1)) imports $($deps -join ', ')"
 }
-# The voices this stage can make, as the engine's own loading code finds them (sapi_harness.exe list), on both
-# widths: register.ps1 registers a token for each, and for no other.
+# The voices this stage offers, as the engine's own loading code finds them (sapi_harness.exe list): the table's
+# plain voices it can make, each with what it takes of the settings, on both widths.  register.ps1 registers a token
+# for each, and for no other; settings.ps1 names its settings after the one that takes them.
 function Voice-List([string]$arch) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = Join-Path $tools "$arch\sapi_harness.exe"
@@ -129,6 +148,12 @@ $listing = Voice-List "x64"
 if ((Voice-List "x86") -ne $listing) { throw "the x86 and the x64 voices list different voices from the stage" }
 [System.IO.File]::WriteAllText((Join-Path $Stage "voices.txt"), $listing, (New-Object System.Text.UTF8Encoding($false)))
 Copy-Item (Join-Path $PSScriptRoot "register.ps1") $Stage
+# The settings dialog: the script, its Hungarian texts, and the batch file for anyone at a command line (the
+# launchers were built above).
+Copy-Item (Join-Path $PSScriptRoot "settings.ps1") $Stage
+Copy-Item (Join-Path $PSScriptRoot "settings.hu.txt") $Stage
+Set-Content -Encoding ASCII (Join-Path $Stage "settings.cmd") '@echo off
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "%~dp0settings.ps1"'
 if ($Dev) {
   # what register.ps1 looks for before it registers a development stage (its -Dev), and never an installer's
   Set-Content -Encoding ASCII (Join-Path $Stage "DEVELOPMENT.txt") "The development build of the BraiLab SAPI engine: its own COM class, for the tests. Never installed."

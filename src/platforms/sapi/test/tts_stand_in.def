@@ -1,0 +1,8 @@
+LIBRARY brailab_tts
+EXPORTS
+    brailab_tts_api_version
+    brailab_tts_open
+    brailab_tts_close
+    brailab_tts_sample_rate
+    brailab_tts_set
+    brailab_tts_say

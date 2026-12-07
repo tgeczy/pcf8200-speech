@@ -1,5 +1,6 @@
 """What a SAPI stage carries, checked before it goes anywhere: the engine DLL and the voices for both widths,
-TALKHUN0.COM, the licences, the voice list -- and a plug-in only when the build was meant to have one.
+TALKHUN0.COM, the licences, the settings dialog, the voice list -- the plain voices only, never a furcsa or bright
+form, which are settings -- and a plug-in only when the build was meant to have one.
 
     python src/platforms/sapi/test/check_stage.py <stage>                 a plain build: no plug-in in it
     python src/platforms/sapi/test/check_stage.py <stage> --plugin tts    a build with that plug-in, and no other
@@ -15,11 +16,14 @@ ARCHES = ("x86", "x64")
 OWN = ("brailab_sapi.dll", "talkhun.dll")          # what every stage has beside each other, per width
 PLUGIN_DLL = "brailab_tts.dll"                     # what the engine looks for beside itself (bls_native.h)
 PLUGIN_VOICE = "brailab:tts"
-EMULATED = ("brailab:pc", "brailab:pc-furcsa", "brailab:pc-bright", "brailab:pc-bright-furcsa")
+EMULATED = ("brailab:pc",)                         # the plain voice every stage offers
+# its forms are settings of it (the settings dialog's Furcsa and Sound): a stage that lists one would register it
+FORMS = ("brailab:pc-furcsa", "brailab:pc-bright", "brailab:pc-bright-furcsa")
+SETTINGS = ("settings.ps1", "settings.hu.txt", "settings.cmd", "brailab_settings.exe", "brailab_settings_x86.exe")
 TALKHUN0 = "f31442ad78d795c8d691775d53d8716375256dabda8bc26094290a80b9bb6fe1"       # NOTICE.md
 LICENSES = ("DISTRIBUTION.txt", "LICENSE-MIT.txt", "MAME-8086-core-BSD-3-Clause.txt", "MAME-8086-core-provenance.txt",
             "NOTICE.md")
-TOP = {"x86", "x64", "data", "licenses", "voices.txt", "register.ps1", "DEVELOPMENT.txt", "out"}
+TOP = {"x86", "x64", "data", "licenses", "voices.txt", "register.ps1", "DEVELOPMENT.txt", "out"} | set(SETTINGS)
 
 
 def main(argv):
@@ -45,7 +49,7 @@ def main(argv):
     for name in LICENSES:
         if not there("licenses", name):
             bad.append("licenses\\%s is missing" % name)
-    for name in ("voices.txt", "register.ps1"):
+    for name in ("voices.txt", "register.ps1") + SETTINGS:
         if not there(name):
             bad.append("%s is missing" % name)
     for name in sorted(set(os.listdir(stage)) - TOP):
@@ -57,6 +61,9 @@ def main(argv):
     for v in EMULATED:
         if v not in voices:
             bad.append("voices.txt does not list %s" % v)
+    for v in voices:
+        if v in FORMS:
+            bad.append("voices.txt lists %s: a form is a setting of its plain voice, not a voice of its own" % v)
     # everything beside the engine that is not the stage's own is a plug-in's: its library, its data files
     others = sorted("%s\\%s" % (arch, n) for arch in ARCHES if os.path.isdir(os.path.join(stage, arch))
                     for n in os.listdir(os.path.join(stage, arch)) if n not in OWN)
@@ -69,7 +76,7 @@ def main(argv):
         for n in others + extra_data + ["licenses\\" + n for n in notices]:
             bad.append("a plain build carries " + n)
         for v in voices:
-            if v not in EMULATED:
+            if v not in EMULATED and v not in FORMS:
                 bad.append("a plain build lists the voice " + v)
     else:
         if set(carried) != wanted:

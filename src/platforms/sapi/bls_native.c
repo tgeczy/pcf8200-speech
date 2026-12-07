@@ -24,6 +24,10 @@ int bls_load(bls_api *api, const wchar_t *dir, char *err, int errlen)
     GET(count, "blv_count")
     GET(info, "blv_voice_info")
     GET(find, "blv_find")
+    GET(plain, "blv_plain")
+    GET(takes_furcsa, "blv_takes_furcsa")
+    GET(takes_bright, "blv_takes_bright")
+    GET(takes_intonation, "blv_takes_intonation")
     GET(defaults, "blv_defaults")
     GET(open, "blv_open")
     GET(close, "blv_close")
@@ -133,9 +137,67 @@ void bls_scale(int16_t *pcm, int n, int percent)
     }
 }
 
-void bls_settings(const bls_api *api, long sapi_rate, long middle_adj, blv_settings *s)
+void bls_options_defaults(bls_options *o)
+{
+    o->furcsa = 0;
+    o->sound = 0;
+    o->intonation = 1;
+}
+
+/* how: BLS_READ, or BLS_READ_ANY (a control: no look at the type or at the number) */
+static int one_setting(HKEY root, const wchar_t *key, const wchar_t *name, DWORD max, int how, DWORD *out)
+{
+    BYTE raw[64];
+    DWORD v = 0, size = sizeof v, type = 0;
+    if (how == BLS_READ_ANY) {
+        size = sizeof raw;
+        memset(raw, 0, sizeof raw);
+        if (RegGetValueW(root, key, name, RRF_RT_ANY, &type, raw, &size) != ERROR_SUCCESS)
+            return 0;
+        memcpy(&v, raw, sizeof v);
+        *out = v > max ? max : v;
+        return 1;
+    }
+    if (RegGetValueW(root, key, name, RRF_RT_REG_DWORD, &type, &v, &size) != ERROR_SUCCESS || v > max)
+        return 0;
+    *out = v;
+    return 1;
+}
+
+static DWORD setting(const wchar_t *key, const wchar_t *name, DWORD max, DWORD def, int how)
+{
+    const HKEY roots[] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    DWORD v;
+    int r;
+    for (r = 0; r < 2; r++)
+        if (one_setting(roots[r], key, name, max, how, &v))
+            return v;
+    return how == BLS_READ_ON ? 1 : def;
+}
+
+DWORD bls_setting(const wchar_t *key, const wchar_t *name, DWORD max, DWORD def)
+{
+    return setting(key, name, max, def, BLS_READ);
+}
+
+void bls_options_read(const wchar_t *key, bls_options *o, int how)
+{
+    bls_options_defaults(o);
+    o->furcsa = (int)setting(key, BLS_FURCSA, 1, (DWORD)o->furcsa, how) != 0;
+    o->sound = (int)setting(key, BLS_SOUND, 2, (DWORD)o->sound, how);
+    o->intonation = (int)setting(key, BLS_INTONATION, 1, (DWORD)o->intonation, how) != 0;
+}
+
+void bls_settings(const bls_api *api, long sapi_rate, long middle_adj, const bls_takes *takes, const bls_options *o,
+                  int sound, blv_settings *s)
 {
     api->defaults(s);
     s->rate = bls_sapi_rate(sapi_rate);
     s->pitch = bls_sapi_pitch(middle_adj);
+    if (takes->furcsa)
+        s->furcsa = o->furcsa;
+    if (takes->bright)
+        s->bright = sound;
+    if (takes->intonation)
+        s->intonation = o->intonation;
 }

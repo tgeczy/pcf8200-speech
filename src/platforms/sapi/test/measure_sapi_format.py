@@ -1,6 +1,7 @@
 """What Windows' speech layers do with the rates the BraiLab voices speak at -- measured, not assumed.
 
-The emulated voices speak at 10,000 Hz (48,000 Hz for a bright row), and 10,000 Hz is none of SAPI's own SPSF_
+The emulated voice speaks at 10,000 Hz (48,000 Hz with the bright sound, which is a setting now: this script speaks
+each listed voice with no settings, so it measures the 10,000 Hz format only), and 10,000 Hz is none of SAPI's own SPSF_
 formats: the engine declares it as a plain WAVEFORMATEX.  This registers the DEVELOPMENT build (build.ps1 -Dev: its
 own COM class, tokens named "... (development)") machine-wide, has every voice speak into wave files from a 64-bit
 and from a 32-bit PowerShell (test_sapi.ps1; nothing goes to a device) -- through SAPI itself (sapi.dll's SpVoice)

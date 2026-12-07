@@ -57,6 +57,30 @@ BLV_API int blv_count(void);
 BLV_API const blv_info *blv_voice_info(int i);          /* NULL outside 0..blv_count()-1 */
 BLV_API int blv_find(const char *id);                   /* its index, or -1 */
 
+/* Plain voices and their forms, said once here so that no front end works it out from an id or a name.  A front
+ * end may list every row (the Linux module does), or only the plain voices and offer furcsa and the sound as
+ * settings of them (Android, the SAPI engine): a plain voice with the setting is, sample for sample, the row that
+ * carries it.
+ *
+ * blv_plain: the plain voice row i is a form of -- i itself for a plain voice, -1 outside the table.  The emulated
+ * voice's furcsa and bright rows are forms of "brailab:pc"; the reconstruction is a plain voice; so is every row of
+ * an engine a build registered (blv_register).
+ *
+ * blv_takes_...: 1 when that field of blv_settings can change what row i says, else 0 (and 0 outside the table):
+ *                              furcsa   bright   intonation
+ *   brailab:pc                    1        1         1
+ *   brailab:pc-furcsa             0        1         1        it is furcsa already
+ *   brailab:pc-bright             1        1         1        bright already: only 2, the mirror images, adds to it
+ *   brailab:pc-bright-furcsa      0        1         1
+ *   brailab:tts                   0        0         0        the plug-in has none of the three
+ *   a registered engine's row     0        0         0        its settings are its own; the table cannot ask it
+ * A front end shows a setting unchecked and switched off for a voice that does not take it, and keeps what was
+ * set. */
+BLV_API int blv_plain(int i);
+BLV_API int blv_takes_furcsa(int i);
+BLV_API int blv_takes_bright(int i);
+BLV_API int blv_takes_intonation(int i);
+
 /* An utterance's settings, NVDA's scales. */
 typedef struct {
     int rate, pitch, volume;       /* 0-100; 50, 50, 90 are the NVDA driver's defaults */
@@ -64,7 +88,7 @@ typedef struct {
     int furcsa;                    /* 1: the weird voice, on a row that is not it too (0) */
     int bright;                    /* on top of the row's: 1 bright, 2 bright with the vowels' mirror images,
                                       experimental (0) */
-} blv_settings;
+} blv_settings;                    /* which of the last three a row takes: blv_takes_... above */
 BLV_API void blv_defaults(blv_settings *s);
 
 /* What the sliders mean, for a front end that speaks through brailab_voice.h or the plug-in itself (the NVDA

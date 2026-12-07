@@ -10,23 +10,50 @@ SAPI contract; `brailab_sapi.cpp` lists them at its top and `test/test_sapi_requ
 
 ## The voices
 
-The list comes from the native voice table at run time (`src/voices/csrc/brailab_voices.h`, in `talkhun.dll`); this
-folder keeps no copy of the names. A token is registered for each voice the installed files can make, and for no
-other.
+Two voices, the plain voices of the native voice table (`src/voices/csrc/brailab_voices.h`, in `talkhun.dll`). The
+list comes from the table at run time, and this folder keeps no copy of the names. A token is registered for each
+plain voice the installed files can make, and for no other.
 
 | Voice id | Name | Rate | There when |
 | --- | --- | --- | --- |
-| `brailab:pc` | BraiLab PC (PCF8200 emulation) | 10,000 Hz | always |
-| `brailab:pc-furcsa` | ..., furcsa | 10,000 Hz | always |
-| `brailab:pc-bright` | ..., bright | 48,000 Hz | always |
-| `brailab:pc-bright-furcsa` | ..., bright, furcsa | 48,000 Hz | always |
+| `brailab:pc` | BraiLab PC (PCF8200 emulation) | 10,000 Hz, or 48,000 Hz with the bright sound | always |
 | `brailab:tts` | BraiLab (software reconstruction) | the plug-in's (10,000 Hz) | the stage was built with its plug-in |
+
+The table's furcsa and bright rows are not voices here. They are settings of the BraiLab PC voice (below), and a
+voice with a setting speaks the samples of the row that carries it. Which row is a plain voice, and which settings
+a voice takes, is asked of the table (`blv_plain`, `blv_takes_furcsa`, `blv_takes_bright`, `blv_takes_intonation`).
 
 Every voice is Hungarian (language `40E`), Male, Adult; the vendor is "BraiLab". A
 token's name is the English one, with the Hungarian one under `40E`, which SAPI shows on a Hungarian Windows.
 
-The engine declares each voice's own rate to SAPI as a plain `WAVEFORMATEX` and has no resampler. 10,000 Hz is not
+The engine declares the voice's rate to SAPI as a plain `WAVEFORMATEX` and has no resampler. 10,000 Hz is not
 one of SAPI's named formats; `test/measure_sapi_format.py` measures what Windows does with it (see below).
+
+## The settings
+
+The settings dialog (`settings.ps1`; a Start menu entry, "BraiLab SAPI settings") keeps what a SAPI request cannot
+carry. All three belong to the BraiLab PC voice. The reconstruction takes none of them.
+
+| Setting | Registry value | Values | Default | A change is heard |
+| --- | --- | --- | --- | --- |
+| Furcsa (weird voice) | `Furcsa` | 0, 1 | 0 | in the next thing spoken |
+| Sound | `Sound` | 0 original (10 kHz), 1 bright (48 kHz), 2 bright with mirror images (48 kHz, experimental) | 0 | when a program next chooses the voice |
+| Intonation | `Intonation` | 0, 1 | 1 | in the next thing spoken |
+| Write a diagnostic log | `Diagnostics` | 0, 1 | 0 | at once |
+
+- They are `DWORD` values under `HKEY_CURRENT_USER\Software\BraiLab SAPI`, each saved when its control is changed.
+  The settings are per user. The engine reads this user's value first, then the same value under
+  `HKEY_LOCAL_MACHINE`, which nothing here writes, then the default.
+- A value that is not there is its default. So is a value of another type, or a number outside the list. No key, an
+  empty key and a key with damaged values all speak as the table's defaults do.
+- The sound decides the sample rate, and SAPI is told an engine object's format once. So the engine reads the sound
+  once per engine object, when SAPI gives the object its voice, and that object declares and speaks that sound for
+  as long as it lives. A change in the dialog between `GetOutputFormat` and `Speak`, or between two requests, cannot
+  put audio at a rate SAPI was not told of. The dialog says that a change of sound needs the voice chosen again.
+- Furcsa and intonation are read when each request begins.
+- The dialog is in English and in Hungarian (`settings.hu.txt`), by the language Windows shows its own texts in;
+  `-Language en` or `-Language hu` chooses one. Each control has a name, a description and an access key.
+- An account that has set nothing, such as the Windows sign-in screen's, speaks with the defaults.
 
 ## What a request becomes
 
@@ -51,7 +78,9 @@ one of SAPI's named formats; `test/measure_sapi_format.py` measures what Windows
 | `bls_native.c`, `.h` | Loads `talkhun.dll`, opens the one bank of voices from an installation's files, and maps SAPI's rate, pitch and volume onto the voice table. Shared by the DLL and the harness. |
 | `sapi_harness.cpp` | A test and build tool, never installed: lists the voices a stage can make (the build writes `voices.txt` from it), calls `blv_say` directly (the tests' reference), and drives the development DLL through `ISpTTSEngine` with nothing registered. |
 | `build.ps1` | Builds the stage. |
-| `register.ps1` | The COM class and one token per voice in `voices.txt`, in both registry views (run elevated). |
+| `register.ps1` | The COM class and one token per voice in `voices.txt`, in both registry views (run elevated). Unregistering takes off every token with the engine's prefix. |
+| `settings.ps1`, `settings.hu.txt` | The settings dialog and its Hungarian texts. |
+| `settings_launcher.c` | Opens the dialog without a console window (`brailab_settings.exe`). |
 | `installer.iss` | The Inno Setup script. |
 | `licenses/DISTRIBUTION.txt` | What the package says about the program it carries. |
 | `test/` | The tests and checks below. |
@@ -67,7 +96,9 @@ python src\platforms\sapi\test\check_stage.py build\sapi
 ```
 
 The stage is `build\sapi` (ignored by Git): `x86\` and `x64\` with `brailab_sapi.dll` and `talkhun.dll`,
-`data\TALKHUN0.COM`, `licenses\`, `voices.txt`, `register.ps1`. `sapi_harness.exe` goes to `build\sapi-tools\<arch>`.
+`data\TALKHUN0.COM`, `licenses\`, `voices.txt`, `register.ps1`, and the settings dialog (`settings.ps1`,
+`settings.hu.txt`, `settings.cmd`, `brailab_settings.exe`, `brailab_settings_x86.exe`). `sapi_harness.exe` goes to
+`build\sapi-tools\<arch>`.
 The build stops when a DLL imports anything but the system's own libraries, when `talkhun.dll` is older than its
 sources, and when `TALKHUN0.COM` is not the file `NOTICE.md` describes.
 
@@ -102,14 +133,20 @@ development stage.
 
 ## Registering for development
 
-`build.ps1 -Dev` builds the development engine into `build\sapi-dev`: its own COM class and its own token names
-("... (development)"), and the tests' hooks. The tests need no registration at all:
+`build.ps1 -Dev` builds the development engine into `build\sapi-dev`: its own COM class, its own token names
+("... (development)") and its own settings key, and the tests' hooks. The tests need no registration at all:
 
 ```
 powershell -ExecutionPolicy Bypass -File src\platforms\sapi\build.ps1 -Dev
 python -m pytest src\platforms\sapi\test
 powershell -ExecutionPolicy Bypass -File src\platforms\sapi\test\test_unregister.ps1
+powershell -ExecutionPolicy Bypass -File src\platforms\sapi\test\test_settings_save.ps1
 ```
+
+No test reads or writes anybody's settings. The development engine and the development stage's dialog take their
+settings key from `BRAILAB_SAPI_SETTINGS_KEY`; every test run makes a key of its own under
+`HKEY_CURRENT_USER\Software\BraiLab SAPI tests` and removes it. The dialog's window is never shown by a test:
+`settings.ps1 -Check` builds the controls, prints what they show and exits.
 
 To put a stage's voices into SAPI by hand, from an elevated PowerShell:
 
@@ -125,10 +162,17 @@ the registration away again and shows that the registry is as it was.
 
 | File | What it holds |
 | --- | --- |
-| `test/test_sapi_engine.py` | Plain text through the engine is the voice table's samples byte for byte, on every voice the stage can make and both widths; SAPI's scales are the table's; a stop; a voice that is not there. Two controls. |
+| `test/test_sapi_engine.py` | Plain text through the engine is the voice table's samples byte for byte, on every voice the stage offers and both widths; SAPI's scales are the table's; a stop; a voice that is not there. Two controls. |
+| `test/test_sapi_settings.py` | The settings through the engine, both widths: no key, an empty key and damaged values are the defaults; furcsa, bright, both, the mirror images and intonation off are the table's samples for them; the sound stays the engine object's when it is changed between `GetOutputFormat` and `Speak`. Four controls. |
+| `test/test_sapi_plugin.py` | A voice that takes no setting: the settings do not reach it or change the rate it declares. With the real plug-in where the stage has it; otherwise with a stand-in (`test/tts_stand_in.c`, tones) beside a copy of the engine. One control. |
+| `test/test_check_stage.py` | `check_stage.py` on copies of the stage: a form listed as a voice, or a missing file of the dialog, is wrong. |
+| `test/test_settings_app.py` | The dialog without its window: what it shows, in both languages; every Tab stop named; what it saves, the engine speaks; damaged values; a voice that takes no setting. |
+| `test/test_settings_texts.py` | The dialog's texts: each access key its own in each language, the same keys and placeholders in both. |
+| `test/test_settings_save.ps1` | The dialog's own saving and reading on a throwaway key: a change keeps every other setting. Two controls. |
+| `test/test_scripts.py` | Runs the two PowerShell tests and their controls from pytest. |
 | `test/test_sapi_requests.py` | What SAPI asks beyond plain text: partial and refused writes, a site that never reports what it took, rate, pitch and volume markup, `<spell>`, `<silence>`, skip, and when bookmarks arrive. Twelve controls, each of which must fail its checks. |
-| `test/test_unregister.ps1` | Unregistering takes off every DLL that was registered, on 64- and 32-bit Windows. |
-| `test/check_stage.py` | What a stage carries, and that a plain one carries no plug-in. |
+| `test/test_unregister.ps1` | Unregistering takes off every DLL that was registered, on 64- and 32-bit Windows, and every token with the engine's prefix. Two controls. |
+| `test/check_stage.py` | What a stage carries, that it lists no furcsa or bright form as a voice, and that a plain one carries no plug-in. |
 | `test/test_sapi.ps1` | Through SAPI itself and through System.Speech, into wave files, for registered voices. |
 | `test/measure_sapi_format.py` | Registers the development build, runs `test_sapi.ps1` from 64- and 32-bit PowerShell, unregisters, and reads the files (elevated; needs numpy and scipy). |
 
@@ -153,8 +197,17 @@ the registration away again and shows that the registry is as it was.
 
 ## What is not there yet
 
-- A settings dialog. Intonation, and furcsa or bright as settings on top of a row, stay at the table's defaults.
 - Nobody has listened: no run through JAWS, NVDA or Balabolka, and none on Windows 7.
+- The settings dialog's window has never been shown: its controls were built and read by the tests, not seen or
+  heard through a screen reader. The launcher was built and not run.
+- The bright sound through SAPI itself. `test/measure_sapi_format.py` speaks each listed voice with no settings,
+  so it measures the 10,000 Hz format only; 48,000 Hz was measured when bright was a voice of its own.
+- The reconstruction with the settings set was tested with a stand-in plug-in only (`test/test_sapi_plugin.py`),
+  not with the real one.
+- The dialog on Windows 7 (PowerShell 2.0), which its dialect is written for. It was run under Windows
+  PowerShell 5.1 only, 64- and 32-bit.
+- The installer in Hungarian, and settings for every account at once (a machine-wide default has to be written to
+  the registry by hand).
 - A change of rate or volume in the middle of a request (`SPVES_RATE`, `SPVES_VOLUME`) is not looked at; both are
   read when the request begins.
 - A plug-in with sources of its own (see above).

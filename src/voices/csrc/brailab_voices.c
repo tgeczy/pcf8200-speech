@@ -90,6 +90,57 @@ int blv_find(const char *id)
     return -1;
 }
 
+int blv_plain(int i)
+{
+    const blv_info *v = blv_voice_info(i);
+    if (!v)
+        return -1;
+#ifndef BLV_NO_BRAILAB
+    if (v->engine == BLV_EMULATED && (v->furcsa || v->bright)) {
+        int j;
+        for (j = 0; j < n_rows; j++)
+            if (table[j].engine == BLV_EMULATED && !table[j].furcsa && !table[j].bright)
+                return j;
+    }
+#endif
+    return i;                                        /* the reconstruction, and a registered engine's rows */
+}
+
+/* What say_emulated does with each setting is the whole of these three: furcsa is the row's or the setting's,
+ * bright the higher of the two (bright_of), and intonation is handed on; the plug-in is given none of them. */
+int blv_takes_furcsa(int i)
+{
+#ifndef BLV_NO_BRAILAB
+    const blv_info *v = blv_voice_info(i);
+    return v && v->engine == BLV_EMULATED && !v->furcsa;
+#else
+    (void)i;
+    return 0;
+#endif
+}
+
+int blv_takes_bright(int i)
+{
+#ifndef BLV_NO_BRAILAB
+    const blv_info *v = blv_voice_info(i);
+    return v && v->engine == BLV_EMULATED;
+#else
+    (void)i;
+    return 0;
+#endif
+}
+
+int blv_takes_intonation(int i)
+{
+#ifndef BLV_NO_BRAILAB
+    const blv_info *v = blv_voice_info(i);
+    return v && v->engine == BLV_EMULATED;
+#else
+    (void)i;
+    return 0;
+#endif
+}
+
 void blv_defaults(blv_settings *s)
 {
     s->rate = 50;

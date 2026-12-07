@@ -135,6 +135,44 @@ def test_the_rows(lib):
     assert all(lib.blv_voice_info(i).contents.lang == b"hu" for i in range(5))
 
 
+def test_plain_voices_and_their_forms(lib):
+    """What a front end that lists only the plain voices goes by, instead of reading it out of an id."""
+    n = lib.blv_count()
+    assert [lib.blv_plain(i) for i in range(n)] == [0, 0, 0, 0, 4]
+    assert lib.blv_plain(-1) == -1 and lib.blv_plain(n) == -1
+    for i in range(n):
+        p = lib.blv_plain(i)
+        plain, row = lib.blv_voice_info(p).contents, lib.blv_voice_info(i).contents
+        # a form's plain voice is a plain voice, of the same engine, and carries neither furcsa nor bright
+        assert lib.blv_plain(p) == p and plain.engine == row.engine and (plain.furcsa, plain.bright) == (0, 0)
+    takes = [(lib.blv_takes_furcsa(i), lib.blv_takes_bright(i), lib.blv_takes_intonation(i)) for i in range(n)]
+    assert takes == [(1, 1, 1), (0, 1, 1), (1, 1, 1), (0, 1, 1), (0, 0, 0)]
+    for outside in (-1, n, 99):
+        assert (lib.blv_takes_furcsa(outside), lib.blv_takes_bright(outside), lib.blv_takes_intonation(outside)) \
+            == (0, 0, 0)
+
+
+def test_what_a_row_takes_is_what_changes_its_samples(lib, bank):
+    """The answers held to the voice: a row takes a setting exactly when some value of it changes what it says."""
+    for i in range(4):
+        own = say(lib, bank, i)[1]
+        furcsa = say(lib, bank, i, Settings(50, 50, 90, 1, 1, 0))[1] != own
+        bright = any(say(lib, bank, i, Settings(50, 50, 90, 1, 0, b))[1] != own for b in (1, 2))
+        intonation = say(lib, bank, i, Settings(50, 50, 90, 0, 0, 0))[1] != own
+        assert (int(furcsa), int(bright), int(intonation)) == \
+            (lib.blv_takes_furcsa(i), lib.blv_takes_bright(i), lib.blv_takes_intonation(i)), "row %d" % i
+
+
+def test_a_plain_voice_with_the_settings_is_its_form(lib, bank):
+    """Every form is its plain voice with the row's furcsa and bright as settings: the rate and every sample."""
+    for i in range(4):
+        row = lib.blv_voice_info(i).contents
+        s = Settings(50, 50, 90, 1, row.furcsa, row.bright)
+        p = lib.blv_plain(i)
+        assert lib.blv_sample_rate(bank, p, ctypes.byref(s)) == lib.blv_sample_rate(bank, i, None)
+        assert say(lib, bank, p, s)[1] == say(lib, bank, i)[1], "row %d" % i
+
+
 def test_what_the_sliders_mean(lib):
     """The NVDA driver's _timeScale, _pitchFactor and gain, and the Linux module's tempo and pitch for the plug-in."""
     assert lib.blv_time_scale(0) == pytest.approx(0.9) and lib.blv_time_scale(100) == pytest.approx(0.35)
