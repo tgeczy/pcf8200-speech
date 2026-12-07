@@ -18,15 +18,19 @@ BIN = os.path.join(os.path.dirname(HERE), "_bin")
 CPU = os.path.join(HERE, "cpu")
 CXX = ["-O2", "-std=c++17", "-fno-exceptions", "-fno-rtti", "-Wall", "-Wno-sign-compare"]
 CHIP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "pcf8200", "csrc")
-INC = ["-I" + CPU, "-I" + HERE, "-I" + CHIP]
+VOICES = os.path.join(os.path.dirname(os.path.dirname(HERE)), "voices", "csrc")
+INC = ["-I" + CPU, "-I" + HERE, "-I" + CHIP, "-I" + VOICES]
 C_SOURCES = [os.path.join(HERE, "talkhun_host.c"), os.path.join(HERE, "brailab_voice.c"),
-             os.path.join(CHIP, "pcf8200.c"), os.path.join(CHIP, "pcf8200_bright.c")]
+             os.path.join(CHIP, "pcf8200.c"), os.path.join(CHIP, "pcf8200_bright.c"),
+             # the voice table every front end without Python speaks through (src/voices)
+             os.path.join(VOICES, "brailab_text.c"), os.path.join(VOICES, "brailab_plugin.c"),
+             os.path.join(VOICES, "brailab_voices.c"), os.path.join(VOICES, "brailab_plugins_none.c")]
 
 
 def inputs():
     """Every file the library is built from: the sources, their headers, and this script."""
     out = [os.path.abspath(__file__)] + C_SOURCES
-    for folder in (HERE, CPU, CHIP, os.path.join(CPU, "mame_i86")):
+    for folder in (HERE, CPU, CHIP, VOICES, os.path.join(CPU, "mame_i86")):
         if os.path.isdir(folder):
             out += [os.path.join(folder, f) for f in os.listdir(folder)
                     if f.endswith((".c", ".cpp", ".h", ".hxx", ".ipp"))]

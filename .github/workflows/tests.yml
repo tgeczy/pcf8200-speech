@@ -63,6 +63,11 @@ jobs:
       - name: Build the voice
         run: python src/talkhun_emu/csrc/build_native.py
 
+      # The voice table every front end without Python speaks through (Android, next SAPI): held to the voice
+      # it wraps, sample for sample; and plug-in folders, with a stand-in that beeps.
+      - name: Run the voice table's suite
+        run: python -m pytest src/voices/tests -v
+
       # The speech-dispatcher module must build; its loading of an optional voice plug-in
       # is tested with a stand-in, and the BraiLab PC voices with TALKHUN0, which is in
       # third_party/brailab.

@@ -24,14 +24,15 @@
  * BRAILAB_DATADIR overrides the data folder.  TALKHUN0.COM is Arató András's program and not part of this one.
  * MIT.
  */
-#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
+#include "brailab_text.h"
 #include "brailab_voice.h"
+#include "brailab_voices.h"
 #include "sd_io.h"
 #include "sd_plugin.h"
 #include "sd_text.h"
@@ -148,8 +149,7 @@ static void speak_tts(char *text)
         sd_send_end(stopped);
         return;
     }
-    stopped = sd_plugin_say(text, (rate * 9 + 49) / 100, pitch <= 25 ? -1 : pitch >= 75 ? 1 : 0,
-                            0.25 + to100(ssip_volume) / 100.0);
+    stopped = sd_plugin_say(text, blv_plugin_tempo(rate), blv_plugin_pitch(pitch), blv_gain(to100(ssip_volume)));
     sd_send_end(stopped);
 }
 
@@ -158,7 +158,7 @@ static void speak_tts(char *text)
 static void speak(char *text, int ssml)
 {
     static int16_t pcm[BRAILAB_VOICE_BLOCK];
-    const double rate = to100(ssip_rate), pitch = to100(ssip_pitch), volume = to100(ssip_volume);
+    const int rate = to100(ssip_rate), pitch = to100(ssip_pitch), volume = to100(ssip_volume);
     const int furcsa = which == FURCSA;
     int len, n, stopped = 0;
 
@@ -168,7 +168,7 @@ static void speak(char *text, int ssml)
         speak_tts(text);
         return;
     }
-    len = sd_to_cwi2(text);
+    len = brailab_to_cwi2(text);
     if ((stopped = sd_poll_stop()) != SD_GO) {          /* already stopped (key repeat): nothing to say */
         sd_send_line("200 OK SPEAKING");
         sd_send_line("701 BEGIN");
@@ -177,9 +177,9 @@ static void speak(char *text, int ssml)
     }
     sd_send_line("200 OK SPEAKING");
     sd_send_line("701 BEGIN");
-    /* the NVDA driver's _timeScale, _pitchFactor and gain */
-    if (brailab_voice_begin(voice, (const uint8_t *)text, len, pow(2.0, (pitch - 50.0) / 100.0),
-                            0.9 - 0.55 * (rate / 100.0), furcsa, intonation, 0.25 + volume / 100.0) == 0) {
+    /* the NVDA driver's _timeScale, _pitchFactor and gain (brailab_voices.c) */
+    if (brailab_voice_begin(voice, (const uint8_t *)text, len, blv_pitch_factor(pitch), blv_time_scale(rate),
+                            furcsa, intonation, blv_gain(volume)) == 0) {
         while ((n = brailab_voice_read(voice, pcm, BRAILAB_VOICE_BLOCK)) > 0) {
             sd_send_audio(pcm, n, RATE);
             if ((stopped = sd_poll_stop()) != SD_GO)
