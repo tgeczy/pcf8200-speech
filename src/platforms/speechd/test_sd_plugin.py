@@ -1,7 +1,8 @@
 """sd_brailab's optional voice plug-in, tested with a stand-in (test_tts_stub.c) whose samples say what it was
 given.  Needs no TALKHUN0.COM and no real plug-in, so it runs anywhere the module builds:
 
-  alone    with only a plug-in in the data folder the module loads, and "BraiLab TTS" is its one voice
+  alone    with only a plug-in in the data folder the module loads, and the software reconstruction voice, by the
+           voice table's name, is its one voice; the name the module gave it up to 2026-12-07 is still taken
   speak    the text reaches the plug-in as UTF-8 with SSML taken off, in blocks, at the plug-in's sample rate
   set      SSIP rate to the ten tempos (0 is the voice's own, 4), pitch to the three pitches, volume as a gain
            here, the plug-in's own volume left alone
@@ -10,10 +11,13 @@ given.  Needs no TALKHUN0.COM and no real plug-in, so it runs anywhere the modul
            asked for with a language as 0.12 does, AUDIO, LOGLEVEL, SET
   lines    DEBUG ON and OFF are answered; a command that merely holds the word STOP does not stop the message;
            an unknown command and QUIT are answered
-  absent   no plug-in, another interface version, a file that is no plug-in, missing data: no third voice, and
+  absent   no plug-in, another interface version, a file that is no plug-in, missing data: no such voice, and
            the reason in the module's greeting when a file was there
   conf     BrailabTtsPlugin names a plug-in somewhere else
-  three    (with a TALKHUN0.COM folder as the fourth argument) all three voices, switching between them
+  keys     BrailabFurcsa and BrailabSound are the BraiLab PC voice's: this voice is the same with them and without
+  two      (with a TALKHUN0.COM folder as the fourth argument) both voices, switching between them by the listed
+           names and by the three old ones, none of which switches furcsa on; with both keys set the BraiLab PC
+           voice is another sound at 48 kHz and this voice is sample for sample what it was, at its own rate
 
     python3 test_sd_plugin.py <sd_brailab> <stub .so> <stub of another version .so> [folder with TALKHUN0.COM]
 """
@@ -75,7 +79,10 @@ def same(label, got, want):
           if got == want else "got %d, want %d samples" % (len(got) // 2, len(want) // 2))
 
 
-TTS = b"200-BraiLab TTS\thu\t"                          # no variant: Orca 51 shows it as the name (#24)
+TTS_NAME = "BraiLab (software reconstruction)"          # the voice table's name for brailab:tts
+PC_NAME = "BraiLab PC (PCF8200 emulation)"              # and for brailab:pc
+TTS = b"200-" + TTS_NAME.encode() + b"\thu\t"           # no variant: Orca 51 shows it as the name (#24)
+KEYS = "BrailabFurcsa 1\nBrailabSound bright\n"
 LISTED = b"200 OK VOICE LIST SENT"
 TEXT = "Jó napot kívánok, árvíztűrő tükörfúrógép."
 
@@ -134,17 +141,26 @@ same("char_sp", m.speak("space", cmd="CHAR")[0], stub("szóköz"))
 check("char_lt", m.speak("a<b&c", cmd="CHAR")[0] == stub("a<b&c"), "CHAR a<b&c whole, no SSML taken off")
 pcm, end = m.speak("")
 check("empty", pcm == b"" and end == b"702 END")
-m.set(synthesis_voice="BraiLab PC")                     # a voice this module hasn't got: its default
-same("novoice", m.speak(TEXT)[0], stub(TEXT))
+for label, name in (("novoice", "BraiLab PC"),          # a voice this module hasn't got: its default
+                    ("novoice2", PC_NAME), ("name", TTS_NAME), ("old_name", "BraiLab TTS")):
+    m.set(synthesis_voice=name)
+    same(label, m.speak(TEXT)[0], stub(TEXT))
 check("quit", m.quit() == b"210 OK QUIT" and m.p.returncode == 0)
+# the BraiLab PC voice's two settings, with no BraiLab PC voice: the module loads and this voice is as it was
+m = Module(MODULE, folder(), conf=KEYS)
+check("keys", m.init[-1] == b"299 OK LOADED SUCCESSFULLY" and m.voices() == [TTS, LISTED], b" | ".join(m.init).decode())
+same("keys_say", m.speak(TEXT)[0], stub(TEXT))
+check("keys_hz", m.rates == {10000} and max(m.blocks) <= 4000, "blocks at %s Hz, the longest %d samples"
+      % (sorted(m.rates), max(m.blocks)))
+m.quit()
 
 for label, d, want in (("absent", folder(plugin=None), None),
                        ("version", folder(plugin=STUB_OTHER), b"version"),
-                       ("notlib", folder(plugin=__file__), b"BraiLab TTS"),
+                       ("notlib", folder(plugin=__file__), b"the software reconstruction voice"),
                        ("nodata", folder(data=False), b"did not open")):
     m = Module(MODULE, d)
     why = b" | ".join(m.init)
-    ok = m.init[-1] == b"399 ERR CANT INIT MODULE" and (want is None and b"BraiLab TTS" not in why
+    ok = m.init[-1] == b"399 ERR CANT INIT MODULE" and (want is None and b"reconstruction" not in why
                                                          or want is not None and want in why)
     check(label, ok, why.decode(errors="replace")[:150])
     m.p.wait(10)
@@ -177,25 +193,55 @@ check("conf_long", m.init[-1] == b"299 OK LOADED SUCCESSFULLY" and m.voices() ==
 m.quit()
 
 if TALKHUN:
-    PC, FURCSA = b"200-BraiLab PC\thu\t", b"200-BraiLab PC furcsa\thu\t"
+    PC = b"200-" + PC_NAME.encode() + b"\thu\t"
     m = Module(MODULE, folder(talkhun=True))
-    check("three", m.voices() == [PC, FURCSA, TTS, LISTED])
+    voices = m.voices()
+    check("two", voices == [PC, TTS, LISTED], repr(voices))
     first, end = m.speak(TEXT)                          # the default voice is still the BraiLab PC
-    check("default", first != stub(TEXT) and len(first) > 20000 and m.rate == 10000)
-    m.set(synthesis_voice="BraiLab TTS")
+    check("default", first != stub(TEXT) and len(first) > 20000 and m.rates == {10000})
+    m.set(synthesis_voice=TTS_NAME)
     same("switch", m.speak(TEXT)[0], stub(TEXT))
-    m.set(synthesis_voice="BraiLab PC furcsa")
-    furcsa = m.speak(TEXT)[0]
-    check("furcsa", furcsa != first and furcsa != stub(TEXT) and len(furcsa) > 20000)
-    m.set(synthesis_voice="BraiLab PC")
+    m.set(synthesis_voice=PC_NAME)
     check("back", m.speak(TEXT)[0] == first, "the first voice says it as it did before")
+    # the names the module listed up to 2026-12-07, which a client may have stored: each is still its voice, and
+    # the furcsa one is the BraiLab PC voice as it is set, not furcsa
+    m.set(synthesis_voice="BraiLab TTS")
+    same("old_tts", m.speak(TEXT)[0], stub(TEXT))
     m.set(synthesis_voice="BraiLab PC furcsa")
+    check("old_furc", m.speak(TEXT)[0] == first, "the old furcsa name is the BraiLab PC voice, furcsa off")
+    m.set(synthesis_voice="BraiLab TTS")
     m.speak(TEXT)
-    m.set(synthesis_voice="NULL")                       # a client that names no voice: the default, not furcsa (#24)
+    m.set(synthesis_voice="BraiLab PC")
+    check("old_pc", m.speak(TEXT)[0] == first, "the old name is the BraiLab PC voice")
+    m.set(synthesis_voice=TTS_NAME)
+    m.speak(TEXT)
+    m.set(synthesis_voice="NULL")                       # a client that names no voice: the default, not the last (#24)
     check("null", m.speak(TEXT)[0] == first, "synthesis_voice=NULL is the default voice")
     m.quit()
+    # both keys set: the BraiLab PC voice is furcsa and bright, at 48 kHz; the reconstruction is what it was, sample
+    # for sample, at its own rate and in its own blocks; and back
+    m = Module(MODULE, folder(talkhun=True), conf=KEYS)
+    check("k_two", m.voices() == [PC, TTS, LISTED])
+    pc, end = m.speak(TEXT)
+    check("k_pc", pc != first and len(pc) > 4 * 20000 and m.rates == {48000},
+          "%d samples at %s Hz (%d without the keys)" % (len(pc) // 2, sorted(m.rates), len(first) // 2))
+    for label, name in (("k_tts", TTS_NAME), ("k_old", "BraiLab TTS")):
+        m.set(synthesis_voice=name)
+        same(label, m.speak(TEXT)[0], stub(TEXT))
+        check(label + "_hz", m.rates == {10000} and max(m.blocks) <= 4000, "blocks at %s Hz, the longest %d samples"
+              % (sorted(m.rates), max(m.blocks)))
+    for rate, pitch, volume in ((40, -100, 20), (-100, 100, -40)):
+        m.set(rate=rate, pitch=pitch, volume=volume)
+        same("k_set%d" % rate, m.speak(TEXT)[0], stub(TEXT, rate=rate, pitch=pitch, volume=volume))
+    m.set(rate=0, pitch=0, volume=100)
+    pcm, end = m.speak(stop_text, stop_after=1)
+    check("k_stop", end == b"703 STOP" and 0 < len(pcm) < len(stub(stop_text)), end.decode())
+    same("k_after", m.speak(TEXT)[0], stub(TEXT))
+    m.set(synthesis_voice=PC_NAME)
+    check("k_back", m.speak(TEXT)[0] == pc and m.rates == {48000}, "the BraiLab PC voice as it was set, at 48 kHz")
+    m.quit()
     m = Module(MODULE, folder(plugin=STUB_OTHER, talkhun=True))
-    check("refused", m.init[-1] == b"299 OK LOADED SUCCESSFULLY" and m.voices() == [PC, FURCSA, LISTED]
+    check("refused", m.init[-1] == b"299 OK LOADED SUCCESSFULLY" and m.voices() == [PC, LISTED]
           and any(b"not offered" in l and b"version" in l for l in m.init), b" | ".join(m.init).decode()[:160])
     m.quit()
 

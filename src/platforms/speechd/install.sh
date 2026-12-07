@@ -3,16 +3,16 @@
 #
 #   sudo ./install.sh                  add the voices; your default synthesizer stays as it is
 #   sudo ./install.sh --default        and make it the default
-#   sudo ./install.sh --with-tts       also fetch and install the BraiLab TTS voice, without asking
+#   sudo ./install.sh --with-tts       also fetch and install the software reconstruction voice, without asking
 #   sudo ./install.sh --without-tts    never ask, never fetch
-#   sudo ./install.sh --tts-file F     install the BraiLab TTS voice from a file you already have
+#   sudo ./install.sh --tts-file F     install the software reconstruction voice from a file you already have
 #   PREFIX=/opt/brailab sudo -E ./install.sh
 #
-# The package holds the BraiLab PC voices ("BraiLab PC", "BraiLab PC furcsa").  The third voice, "BraiLab TTS", is
-# an optional binary plug-in of about 100 KB, a separate download from the same release this package came from.
-# Run at a terminal with neither option, the installer asks; with no terminal it does not fetch.  Whatever
-# happens to the download, the BraiLab PC voices are installed first and stay.  Run it again any time to add
-# the voice later.
+# The package holds the BraiLab PC voice ("BraiLab PC (PCF8200 emulation)").  The second voice, the software
+# reconstruction voice ("BraiLab (software reconstruction)"), is an optional binary plug-in of about 100 KB, a
+# separate download from the same release this package came from.  Run at a terminal with neither option, the
+# installer asks; with no terminal it does not fetch.  Whatever happens to the download, the BraiLab PC voice is
+# installed first and stays.  Run it again any time to add the voice later.
 #
 # speech-dispatcher finds the module by itself: with no AddModule line in speechd.conf it loads every module in
 # its modules folder, and one AddModule line turns that off for all the others.  So speechd.conf is left alone,
@@ -93,7 +93,7 @@ put() {             # put FILE DESTINATION MODE
     mv -f "$2.new" "$2"
 }
 
-# ---- the BraiLab PC voices: everything in the package -------------------------------------------------------------
+# ---- the BraiLab PC voice: everything in the package --------------------------------------------------------------
 echo "Installing the BraiLab voices"
 MODCONF_MADE=0
 [ -d "$MODCONF" ] || MODCONF_MADE=1                           # made here: the user's own, when CONF is (#29)
@@ -107,9 +107,22 @@ if [ -d "$HERE/licenses" ]; then
     cp "$HERE"/licenses/* "$DATA/licenses/"
 fi
 put "$HERE/bin/sd_brailab" "$MODBIN/sd_brailab" 755
+# The settings file is written anew, so its text is this package's.  The voice settings somebody made in the one
+# that is there are carried over: in /etc it is the only place a login screen's voice can be set, and a reinstall
+# must not unset it.  Those are its BrailabIntonation, BrailabFurcsa and BrailabSound lines that are not comments
+# (the module skips spaces before a key, so an indented line is a setting too).  BrailabDataDir is the installer's
+# own to write, and a BrailabTtsPlugin line is not carried.
+KEPT=
+if [ -f "$MODCONF/brailab.conf" ]; then
+    KEPT="$(grep -E '^[[:space:]]*(BrailabIntonation|BrailabFurcsa|BrailabSound)[[:space:]]' "$MODCONF/brailab.conf" || true)"
+fi
 {
     cat "$HERE/share/brailab/speech-dispatcher/brailab.conf"
     echo "BrailabDataDir \"$DATA\""
+    if [ -n "$KEPT" ]; then
+        echo "# Kept by install.sh from the settings file that was here before:"
+        printf '%s\n' "$KEPT"
+    fi
 } > "$MODCONF/brailab.conf"
 echo "  module:   $MODBIN/sd_brailab"
 echo "  settings: $MODCONF/brailab.conf"
@@ -141,7 +154,7 @@ if [ -n "$SUDO_USER" ] && [ "$CONF" != "/etc/speech-dispatcher/speechd.conf" ]; 
     [ $MODCONF_MADE -eq 1 ] && chown "$SUDO_USER" "$MODCONF"
 fi
 
-# ---- the BraiLab TTS voice: the optional plug-in ------------------------------------------------------------------
+# ---- the software reconstruction voice: the optional plug-in ------------------------------------------------------
 # From a file, or fetched from the release this package was made for (share/brailab/release-tag), never from
 # "the latest release": this repository's releases are of several kinds, and the latest need not have it.
 # sh has no local variables: each function keeps its own names, or install_tts's folder replaced fetch_tts's and the
@@ -149,14 +162,14 @@ fi
 install_tts() {     # install_tts ARCHIVE: unpack, check it is what it says, copy into the data folder
     unpack="$(mktemp -d)"
     if ! tar -xzf "$1" -C "$unpack" 2>/dev/null; then
-        echo "  BraiLab TTS: $1 is not a package of the voice; left out"
+        echo "  the software reconstruction voice: $1 is not a package of the voice; left out"
         rm -rf "$unpack"
         return 1
     fi
     found="$(find "$unpack" -name "$PLUGIN_LIB" | head -n 1)"
     # none found: dirname "" is ".", the folder the installer was run from (#27)
     if [ -z "$found" ] || [ ! -f "$found" ]; then
-        echo "  BraiLab TTS: no $PLUGIN_LIB in $1; left out"
+        echo "  the software reconstruction voice: no $PLUGIN_LIB in $1; left out"
         rm -rf "$unpack"
         return 1
     fi
@@ -165,7 +178,7 @@ install_tts() {     # install_tts ARCHIVE: unpack, check it is what it says, cop
         [ -f "$f" ] && put "$f" "$DATA/$(basename "$f")" 644
     done
     rm -rf "$unpack"
-    echo "  BraiLab TTS: installed in $DATA"
+    echo "  the software reconstruction voice: installed in $DATA"
 }
 
 fetch() {           # fetch URL FILE: a folder on this machine is copied from; else whichever of curl and wget is here
@@ -178,7 +191,7 @@ fetch() {           # fetch URL FILE: a folder on this machine is copied from; e
     elif command -v wget >/dev/null 2>&1; then
         wget -q -T 15 -O "$2" "$1"
     else
-        echo "  BraiLab TTS: neither curl nor wget is installed"
+        echo "  the software reconstruction voice: neither curl nor wget is installed"
         return 1
     fi
 }
@@ -191,22 +204,22 @@ fetch_tts() {
     if [ -z "$base" ]; then
         tag="$(cat "$HERE/share/brailab/release-tag" 2>/dev/null || true)"
         if [ -z "$tag" ]; then
-            echo "  BraiLab TTS: this package does not say which release it belongs to; use --tts-file"
+            echo "  the software reconstruction voice: this package does not say which release it belongs to; use --tts-file"
             return 1
         fi
         base="https://github.com/tgeczy/pcf8200-speech/releases/download/$tag"
     fi
     download="$(mktemp -d)"
-    echo "  BraiLab TTS: fetching $base/$name"
+    echo "  the software reconstruction voice: fetching $base/$name"
     if ! fetch "$base/$name" "$download/$name" || ! fetch "$base/$name.sha256" "$download/$name.sha256"; then
-        echo "  BraiLab TTS: the download did not work (no network, or no build for $arch); left out"
+        echo "  the software reconstruction voice: the download did not work (no network, or no build for $arch); left out"
         rm -rf "$download"
         return 1
     fi
     want="$(cut -d' ' -f1 "$download/$name.sha256")"
     got="$(sha256sum "$download/$name" | cut -d' ' -f1)"
     if [ -z "$want" ] || [ "$want" != "$got" ]; then
-        echo "  BraiLab TTS: the download does not match its checksum; left out"
+        echo "  the software reconstruction voice: the download does not match its checksum; left out"
         rm -rf "$download"
         return 1
     fi
@@ -217,12 +230,12 @@ fetch_tts() {
 }
 
 if [ -f "$DATA/$PLUGIN_LIB" ] && [ "$TTS" = ask ]; then
-    echo "  BraiLab TTS: already installed (kept)"
+    echo "  the software reconstruction voice: already installed (kept)"
     TTS=no
 fi
 if [ "$TTS" = ask ]; then
     if [ -t 0 ]; then
-        printf 'Also install the BraiLab TTS voice (a download of about 100 KB)? [y/N] '
+        printf 'Also install the software reconstruction voice (a download of about 100 KB)? [y/N] '
         read -r answer || answer=
         case "$answer" in y|Y|yes|i|I|igen) TTS=yes ;; *) TTS=no ;; esac
     else
@@ -233,7 +246,7 @@ case "$TTS" in
     file) install_tts "$TTS_FILE" || true ;;
     yes) fetch_tts || true ;;
 esac
-[ -f "$DATA/$PLUGIN_LIB" ] || echo "  BraiLab TTS: not installed (add it later with: sudo ./install.sh --with-tts)"
+[ -f "$DATA/$PLUGIN_LIB" ] || echo "  the software reconstruction voice: not installed (add it later with: sudo ./install.sh --with-tts)"
 
 cat <<EOF
 
@@ -243,6 +256,18 @@ Try it:
     spd-say -o brailab "Jó napot kívánok"
     spd-say -o brailab -L          (the voices)
 In Orca: Preferences, Speech, Speech synthesizer: brailab, then the voice.
-The settings are explained in $MODCONF/brailab.conf; your own copy of any line in
-~/.config/brailab/sd_brailab.conf wins over it.
+The furcsa (weird) voice and the bright sound are not voices in that list: they are settings of the BraiLab PC
+voice, BrailabFurcsa and BrailabSound.  The settings are explained in
+    $MODCONF/brailab.conf
 EOF
+if [ "$CONF" = /etc/speech-dispatcher/speechd.conf ]; then
+    echo "which serves every session on this machine, a login screen's included."
+else
+    echo "which serves the account whose speech-dispatcher configuration is beside it, and no other: a login"
+    echo "screen is not served by it."
+fi
+if [ -n "$KEPT" ]; then
+    echo "The voice settings that were set in that file before were kept:"
+    printf '%s\n' "$KEPT" | sed 's/^[[:space:]]*/    /'
+fi
+echo "One user's own copy of any line, in ~/.config/brailab/sd_brailab.conf, wins over it."

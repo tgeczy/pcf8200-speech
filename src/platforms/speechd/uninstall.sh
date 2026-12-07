@@ -1,5 +1,5 @@
 #!/bin/sh
-# Remove what install.sh added: the module, its settings, the data folder (the BraiLab TTS voice with it), and the
+# Remove what install.sh added: the module, its settings, the data folder (the software reconstruction voice's plug-in with it), and the
 # module's lines in speechd.conf (a DefaultModule install.sh commented out is restored).  Your own settings file,
 # ~/.config/brailab/sd_brailab.conf, is yours and stays.
 #

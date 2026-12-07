@@ -24,7 +24,8 @@ class Module:
         if datadir is not None:
             env["BRAILAB_DATADIR"] = datadir
         self.p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
-        self.rate = None
+        self.rate = None                                    # of the last block
+        self.rates, self.blocks = set(), []                 # of the last message: its blocks' rates, and their samples
         self.send("INIT")
         lines = []
         while True:
@@ -61,6 +62,8 @@ class Module:
                 out.append(raw[i])
                 i += 1
         assert len(out) == 2 * n, (len(out), n)
+        self.rates.add(self.rate)
+        self.blocks.append(n)
         return bytes(out)
 
     def speak(self, text, cmd="SPEAK", stop_after=None, stop_with="STOP"):
@@ -69,6 +72,7 @@ class Module:
         self.send(*[("." + l if l.startswith(".") else l) for l in text.split("\n")], ".")
         assert self.line() == b"200 OK SPEAKING"
         assert self.line() == b"701 BEGIN"
+        self.rates, self.blocks = set(), []
         pcm, blocks = bytearray(), 0
         while True:
             s = self.line()

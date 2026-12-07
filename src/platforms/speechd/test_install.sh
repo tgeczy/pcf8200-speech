@@ -6,13 +6,17 @@
 #   - a config that lists its modules itself gets this one listed too, once, however often the installer runs;
 #   - --default sets DefaultModule, and uninstall.sh gives back each config exactly as it was;
 #   - a speech-dispatcher older than 0.11 (it cannot play a module's audio) is refused, with the reason;
+#   - the settings file is the package's own text on a first install, and installing again keeps the voice
+#     settings somebody made in it (a login screen's voice is set nowhere else) and nothing else;
 #   - with no terminal and no option nothing is fetched; --without-tts likewise;
 #   - at a terminal the installer asks: y or igen fetches, n or a bare Enter does not;
 #   - reinstalling while the module is running (as it is whenever Orca is on) works, and the running one lives on;
 #   - --with-tts fetches (from a folder, and over HTTP from a server on this machine), checks the checksum and
-#     installs, and the module then has the third voice;
+#     installs, and the module then has the second voice, the software reconstruction;
 #   - a wrong checksum, a file that is no package, and a place that does not answer leave the voice out and the
-#     BraiLab PC voices installed and working; --tts-file installs from a file.
+#     BraiLab PC voice installed and working; --tts-file installs from a file.
+# The voices are asked of the installed module itself and compared by name: the two the voice table names, and
+# none of the three names the module listed up to 2026-12-07.
 #
 #   sh src/platforms/speechd/test_install.sh [build folder]        default: build/linux
 set -u
@@ -85,17 +89,64 @@ voices() {  # the voices the installed module offers, on one line
     printf 'INIT\nLIST VOICES\nQUIT\n' | HOME="$D" "$D/modules/sd_brailab" "$D/etc/modules/brailab.conf" 2>/dev/null \
         | grep '^200-' | cut -f1 | sed 's/^200-//' | tr '\n' ',' | sed 's/,$//'
 }
+PC="BraiLab PC (PCF8200 emulation)"                              # the names the module lists (the voice table's)
+BOTH="$PC,BraiLab (software reconstruction)"
 active() { grep -c '^[[:space:]]*AddModule[[:space:]]*"brailab"' "$D/etc/speechd.conf"; }
 unset BRAILAB_DATADIR 2>/dev/null || true
 
-# 1. stock, no terminal, no option: speechd.conf untouched, two voices, nothing fetched
+# 1. stock, no terminal, no option: speechd.conf untouched, the BraiLab PC voice, nothing fetched
 fresh stock "$STOCK"
 install "file://$REL"
 if cmp -s "$D/before.conf" "$D/etc/speechd.conf"; then ok "stock config unchanged" "autodiscovery stays on"
 else fail "stock config unchanged" "$(diff "$D/before.conf" "$D/etc/speechd.conf" | tr '\n' ' ')"; fi
-if [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa" ] && [ ! -e "$D/prefix/share/brailab/libbrailab_tts.so" ]; then
+if [ "$(voices)" = "$PC" ] && [ ! -e "$D/prefix/share/brailab/libbrailab_tts.so" ]; then
     ok "no terminal: nothing fetched" "$(voices)"
 else fail "no terminal: nothing fetched" "$(voices) | $(tail -3 "$D/install.log" | tr '\n' ' ')"; fi
+
+# 1a. the settings file.  As first installed it is the package's own text and the data folder's line, no more, so
+#     the module has its defaults (the file's examples are comments), and installing over it untouched gives the
+#     same file.  A line put into it is the module's setting.  Installing again keeps the voice settings somebody
+#     made there (BrailabIntonation, BrailabFurcsa, BrailabSound; an indented one too) and says so, and keeps
+#     nothing else: not a comment, not BrailabTtsPlugin, and BrailabDataDir is the installer's own, so a wrong one
+#     does not survive.  Installed a third time, the file is the same again.
+settings() {  # what the installed module says its settings came to
+    printf 'INIT\nQUIT\n' | HOME="$D" "$D/modules/sd_brailab" "$D/etc/modules/brailab.conf" 2>/dev/null \
+        | sed -n "s/^299-the BraiLab PC voice's settings: //p"
+}
+as_packaged() {  # the settings file is what a first install writes, byte for byte
+    { cat "$PKG/share/brailab/speech-dispatcher/brailab.conf"; echo "BrailabDataDir \"$D/prefix/share/brailab\""; } \
+        | cmp -s - "$D/etc/modules/brailab.conf"
+}
+made() {  # the voice settings in the settings file that are not comments, on one line
+    grep -E '^[[:space:]]*Brailab(Intonation|Furcsa|Sound)[[:space:]]' "$D/etc/modules/brailab.conf" | tr '\n' '|'
+}
+if [ "$(settings)" = "BrailabFurcsa 0, BrailabSound original" ] && as_packaged && ! grep -q 'were kept' "$D/install.log"; then
+    ok "settings file as installed" "$(settings); the package's text; nothing said to be kept"
+else fail "settings file as installed" "$(settings) | $(made) | $(grep -c 'were kept' "$D/install.log") kept"; fi
+if grep -q 'BrailabFurcsa and BrailabSound' "$D/install.log" && grep -q "^    $D/etc/modules/brailab.conf\$" "$D/install.log"; then
+    ok "the installer names the settings" "both keys, and the file"
+else fail "the installer names the settings" "$(tail -8 "$D/install.log" | tr '\n' ' ')"; fi
+install "file://$REL"
+if as_packaged && ! grep -q 'were kept' "$D/install.log"; then ok "installed over an untouched settings file" "the same file; nothing said to be kept"
+else fail "installed over an untouched settings file" "$(made) | $(grep -c 'were kept' "$D/install.log") kept"; fi
+printf 'BrailabFurcsa 1\n  BrailabSound bright\nBrailabIntonation 0\n' >> "$D/etc/modules/brailab.conf"
+if [ "$(settings)" = "BrailabFurcsa 1, BrailabSound bright" ]; then ok "a line in the settings file" "$(settings)"
+else fail "a line in the settings file" "$(settings)"; fi
+printf '# BrailabSound original\nBrailabTtsPlugin "/nonexistent/x.so"\nBrailabDataDir "/nonexistent"\n' >> "$D/etc/modules/brailab.conf"
+install "file://$REL"
+WANT='BrailabFurcsa 1|  BrailabSound bright|BrailabIntonation 0|'
+if [ "$(settings)" = "BrailabFurcsa 1, BrailabSound bright" ] && [ "$(made)" = "$WANT" ] \
+        && [ "$(grep -c '^BrailabDataDir' "$D/etc/modules/brailab.conf")" = 1 ] \
+        && [ "$(grep -c -e '/nonexistent' -e '^# BrailabSound original$' "$D/etc/modules/brailab.conf")" = 0 ]; then
+    ok "reinstalling keeps the voice settings" "$(settings); intonation too; nothing else carried"
+else fail "reinstalling keeps the voice settings" "$(settings) | $(made) | $(grep -c -e '/nonexistent' -e '^# BrailabSound original$' "$D/etc/modules/brailab.conf") others carried"; fi
+if grep -q 'were kept' "$D/install.log" && [ "$(grep -c -x -e '    BrailabFurcsa 1' -e '    BrailabSound bright' -e '    BrailabIntonation 0' "$D/install.log")" = 3 ]; then
+    ok "the installer says what it kept" "the three lines"
+else fail "the installer says what it kept" "$(tail -8 "$D/install.log" | tr '\n' ' ')"; fi
+cp "$D/etc/modules/brailab.conf" "$D/kept.conf"
+install "file://$REL"
+if cmp -s "$D/kept.conf" "$D/etc/modules/brailab.conf"; then ok "installed a third time" "the same settings file"
+else fail "installed a third time" "$(made)"; fi
 
 # 1b. a server too old to play the module's audio is refused with the reason, and nothing is installed;
 #     the first that can (0.11.0) and a current one are accepted
@@ -116,14 +167,14 @@ for v in "0.10.2:refused" "0.9.1:refused" "0.11.0:installed" "0.12.1:installed";
     esac
 done
 
-# 2. --with-tts on top of that: fetched, checked, the third voice is there; the first two as before
+# 2. --with-tts on top of that: fetched, checked, the second voice is there; the first as before
 install "file://$REL" --with-tts
-if [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa,BraiLab TTS" ]; then ok "--with-tts" "$(voices)"
-else fail "--with-tts" "$(voices) | $(grep 'TTS' "$D/install.log" | tr '\n' ' ')"; fi
+if [ "$(voices)" = "$BOTH" ]; then ok "--with-tts" "$(voices)"
+else fail "--with-tts" "$(voices) | $(grep 'reconstruction' "$D/install.log" | tr '\n' ' ')"; fi
 install "file://$T/nowhere"                      # run again with no option: the voice is kept, nothing fetched
-if [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa,BraiLab TTS" ] && grep -q 'already installed' "$D/install.log"; then
+if [ "$(voices)" = "$BOTH" ] && grep -q 'already installed' "$D/install.log"; then
     ok "installed voice kept on reinstall" "no fetch"
-else fail "installed voice kept on reinstall" "$(grep 'TTS' "$D/install.log" | tr '\n' ' ')"; fi
+else fail "installed voice kept on reinstall" "$(grep 'reconstruction' "$D/install.log" | tr '\n' ' ')"; fi
 uninstall
 if cmp -s "$D/before.conf" "$D/etc/speechd.conf" && [ ! -e "$D/modules/sd_brailab" ] && [ ! -e "$D/prefix/share/brailab" ] \
         && [ ! -e "$D/etc/modules/brailab.conf" ]; then
@@ -141,8 +192,8 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
 done
 install "http://127.0.0.1:$PORT" --with-tts
 kill $SERVER 2>/dev/null
-if [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa,BraiLab TTS" ]; then ok "--with-tts over HTTP" "$(voices)"
-else fail "--with-tts over HTTP" "$(voices) | $(grep 'TTS' "$D/install.log" | tr '\n' ' ')"; fi
+if [ "$(voices)" = "$BOTH" ]; then ok "--with-tts over HTTP" "$(voices)"
+else fail "--with-tts over HTTP" "$(voices) | $(grep 'reconstruction' "$D/install.log" | tr '\n' ' ')"; fi
 
 # 2c. the question itself, at a terminal (a pty from script(1)): yes fetches, no and a bare Enter do not
 ask() {     # ask ANSWER: install.sh with a terminal for its input, and that answer typed
@@ -153,14 +204,13 @@ EOF
     printf '%s\n' "$1" | script -qec "sh $T/ask.sh" /dev/null > "$D/install.log" 2>&1
 }
 if command -v script >/dev/null 2>&1 && script -qec true /dev/null >/dev/null 2>&1; then
-    for a in "y:BraiLab PC,BraiLab PC furcsa,BraiLab TTS" "igen:BraiLab PC,BraiLab PC furcsa,BraiLab TTS" \
-             "n:BraiLab PC,BraiLab PC furcsa" ":BraiLab PC,BraiLab PC furcsa"; do
+    for a in "y:$BOTH" "igen:$BOTH" "n:$PC" ":$PC"; do
         answer="${a%%:*}"; want="${a#*:}"
         fresh "ask-${answer:-enter}" "$STOCK"
         ask "$answer"
-        if grep -q 'Also install the BraiLab TTS voice' "$D/install.log" && [ "$(voices)" = "$want" ]; then
+        if grep -q 'Also install the software reconstruction voice' "$D/install.log" && [ "$(voices)" = "$want" ]; then
             ok "asked at a terminal: '${answer:-Enter}'" "$(voices)"
-        else fail "asked at a terminal: '${answer:-Enter}'" "$(voices) | $(grep -a 'TTS' "$D/install.log" | tr '\n\r' '  ')"; fi
+        else fail "asked at a terminal: '${answer:-Enter}'" "$(voices) | $(grep -a 'reconstruction' "$D/install.log" | tr '\n\r' '  ')"; fi
     done
 else
     ok "asked at a terminal" "skipped: no script(1) here"
@@ -180,7 +230,7 @@ if install "file://$REL" --tts-file "$REL/brailab-tts-plugin-linux-$ARCH.tar.gz"
     printf 'LIST VOICES\nQUIT\n' >&9
     exec 9>&-
     wait $RUNNING
-    if grep -q 'BraiLab TTS' "$T/busy.out" && grep -q '210 OK QUIT' "$T/busy.out" && [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa,BraiLab TTS" ]; then
+    if grep -q 'BraiLab (software reconstruction)' "$T/busy.out" && grep -q '210 OK QUIT' "$T/busy.out" && [ "$(voices)" = "$BOTH" ]; then
         ok "reinstall while the module runs" "installed; the running module went on answering"
     else fail "reinstall while the module runs" "the running module: $(tr '\n\t' '| ' < "$T/busy.out" | cut -c1-200)"; fi
 else
@@ -189,27 +239,27 @@ else
     fail "reinstall while the module runs" "$(grep -iE 'busy|cannot' "$D/install.log" | tr '\n' ' ')"
 fi
 
-# 3. the download going wrong, three ways: the voice is left out, the installer succeeds, two voices work
+# 3. the download going wrong, three ways: the voice is left out, the installer succeeds, the BraiLab PC voice works
 for c in "badsum:file://$T/release-badsum:checksum" "nowhere:file://$T/nowhere:did not work" "refused:http://127.0.0.1:9:did not work"; do
     name="${c%%:*}"; rest="${c#*:}"; base="${rest%:*}"; say="${rest##*:}"
     fresh "$name" "$STOCK"
-    if install "$base" --with-tts && grep -q "$say" "$D/install.log" && [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa" ]; then
-        ok "failed download: $name" "left out; the BraiLab PC voices installed"
-    else fail "failed download: $name" "$(voices) | $(grep 'TTS' "$D/install.log" | tr '\n' ' ')"; fi
+    if install "$base" --with-tts && grep -q "$say" "$D/install.log" && [ "$(voices)" = "$PC" ]; then
+        ok "failed download: $name" "left out; the BraiLab PC voice installed"
+    else fail "failed download: $name" "$(voices) | $(grep 'reconstruction' "$D/install.log" | tr '\n' ' ')"; fi
 done
 
 # 4. --without-tts never fetches; --tts-file installs from a file; a file that is no package is refused
 fresh without "$STOCK"
 install "file://$REL" --without-tts
-if [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa" ]; then ok "--without-tts" "$(voices)"
+if [ "$(voices)" = "$PC" ]; then ok "--without-tts" "$(voices)"
 else fail "--without-tts" "$(voices)"; fi
 install "file://$T/nowhere" --tts-file "$REL/brailab-tts-plugin-linux-$ARCH.tar.gz"
-if [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa,BraiLab TTS" ]; then ok "--tts-file" "$(voices)"
-else fail "--tts-file" "$(voices) | $(grep 'TTS' "$D/install.log" | tr '\n' ' ')"; fi
+if [ "$(voices)" = "$BOTH" ]; then ok "--tts-file" "$(voices)"
+else fail "--tts-file" "$(voices) | $(grep 'reconstruction' "$D/install.log" | tr '\n' ' ')"; fi
 fresh notpackage "$STOCK"
-if install "file://$T/nowhere" --tts-file "$PKG/install.sh" && [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa" ]; then
-    ok "--tts-file with another file" "refused; two voices"
-else fail "--tts-file with another file" "$(voices) | $(grep 'TTS' "$D/install.log" | tr '\n' ' ')"; fi
+if install "file://$T/nowhere" --tts-file "$PKG/install.sh" && [ "$(voices)" = "$PC" ]; then
+    ok "--tts-file with another file" "refused; the BraiLab PC voice"
+else fail "--tts-file with another file" "$(voices) | $(grep 'reconstruction' "$D/install.log" | tr '\n' ' ')"; fi
 
 # 5. a config that lists its modules: this one listed too, once, the others untouched
 fresh listed "$LISTED"
@@ -276,7 +326,7 @@ mkdir "$D/tmp"
 export TMPDIR="$D/tmp"
 install "file://$REL" --with-tts
 unset TMPDIR
-if [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa,BraiLab TTS" ] && [ -z "$(ls -A "$D/tmp")" ]; then
+if [ "$(voices)" = "$BOTH" ] && [ -z "$(ls -A "$D/tmp")" ]; then
     ok "--with-tts cleans up" "the temporary folder is empty"
 else fail "--with-tts cleans up" "$(voices) | left: $(ls -A "$D/tmp" | tr '\n' ' ')"; fi
 
@@ -292,8 +342,8 @@ SAVED_PKG="$PKG"; PKG="$D/pkg"
 install "file://$T/nowhere" --tts-file "$D/noplugin.tar.gz"
 PKG="$SAVED_PKG"
 if grep -q "no libbrailab_tts.so in" "$D/install.log" && [ ! -e "$D/prefix/share/brailab/notes.txt" ] \
-        && [ ! -e "$D/prefix/share/brailab/libbrailab_tts.so" ] && [ "$(voices)" = "BraiLab PC,BraiLab PC furcsa" ]; then
+        && [ ! -e "$D/prefix/share/brailab/libbrailab_tts.so" ] && [ "$(voices)" = "$PC" ]; then
     ok "--tts-file with no plug-in in it" "refused; nothing copied from the current folder"
-else fail "--tts-file with no plug-in in it" "$(ls "$D/prefix/share/brailab" | tr '\n' ' ') | $(grep 'TTS' "$D/install.log" | tr '\n' ' ')"; fi
+else fail "--tts-file with no plug-in in it" "$(ls "$D/prefix/share/brailab" | tr '\n' ' ') | $(grep 'reconstruction' "$D/install.log" | tr '\n' ' ')"; fi
 
 if [ $FAIL = 0 ]; then echo "install: all passed"; else echo "install: FAILED"; exit 1; fi

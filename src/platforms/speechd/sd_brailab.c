@@ -2,25 +2,35 @@
  * sd_brailab -- a speech-dispatcher output module: the BraiLab PC's voice, as in the NVDA add-on, in one process
  * with no Python.  The 1991 TALKHUN0.COM runs on MAME's 8086 and drives a model of the Philips PCF8200
  * (src/talkhun_emu/csrc/brailab_voice.c).  This file is the module: its settings, its voices and its command loop.
- * The protocol's plumbing is sd_io.c, the text's preparation sd_text.c, the optional third voice sd_plugin.c.
+ * The protocol's plumbing is sd_io.c, the text's preparation sd_text.c, the optional second voice sd_plugin.c.
  *
  * The protocol and its audio (705 blocks, HDLC-escaped, played and flushed by the server) follow speech-dispatcher's
  * module_process.c, as ssi263-speech's sd_ssi263 does, which this is modelled on; every reply line is the one
  * speech-dispatcher's own modules give, which has not changed from 0.11.0 to 0.12.1.  0.11 is the oldest server
  * this can speak on: it is the first that plays a module's audio.  Synthesis is synchronous: stdin
  * is polled for STOP and PAUSE between blocks, both answered 703, on which the server speaks a paused message again
- * on RESUME (sd_io.c says why not 704).  Two voices: "BraiLab PC" and "BraiLab PC furcsa" (the weird voice), Hungarian.
- * Rate, pitch and volume come from SSIP, mapped as the NVDA driver maps its sliders.
+ * on RESUME (sd_io.c says why not 704).  Rate, pitch and volume come from SSIP, mapped as the NVDA driver maps its
+ * sliders.
  *
- * A third voice, "BraiLab TTS", is offered when an optional binary plug-in is in the data folder with its two data
- * files (brailab_tts_plugin.h; the plug-in is not built from this repository).  Either part may be missing: the
- * module loads with whichever voices it finds, and fails only with none.
+ * Two voices, Hungarian, named by the voice table every front end shares (brailab_voices.h): the BraiLab PC voice
+ * (brailab:pc) and the software reconstruction voice (brailab:tts).  The second is offered when an optional binary
+ * plug-in is in the data folder with its two data files (brailab_tts_plugin.h; the plug-in is not built from this
+ * repository).  Either part may be missing: the module loads with whichever voices it finds, and fails only with
+ * none.  TALKHUN's "furcsa" (weird) voice and the bright sound are not voices here but settings of the BraiLab PC
+ * voice, in the config; the reconstruction has neither.  The three names this module listed up to 2026-12-07 are
+ * still taken in SET (OLD_NAMES).
  *
  * Config (argv[1], speech-dispatcher's module config; then this user's own file, whose keys win:
  * $XDG_CONFIG_HOME/brailab/sd_brailab.conf, else ~/.config/brailab/sd_brailab.conf; every key optional):
  *   BrailabDataDir "/usr/local/share/brailab"   where TALKHUN0.COM is
  *   BrailabIntonation 1                         0: each clause held at its start pitch
+ *   BrailabFurcsa 0                             1: the BraiLab PC voice is TALKHUN's furcsa (weird) voice
+ *   BrailabSound original                       the BraiLab PC voice's sound: original (the chip's own, 10 kHz),
+ *                                               bright (48 kHz, the hiss carried on above 5 kHz) or bright-images
+ *                                               (that with the vowels' mirror images, experimental); 0, 1, 2 too
  *   BrailabTtsPlugin "/path/to/the/plug-in"     default: libbrailab_tts.so in the data folder
+ * A key that is there wins, whatever its value.  For BrailabFurcsa and BrailabSound a value that is none of the
+ * key's own is the key's default.
  * BRAILAB_DATADIR overrides the data folder.  TALKHUN0.COM is Arató András's program and not part of this one.
  * MIT.
  */
@@ -28,6 +38,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include "brailab_text.h"
@@ -37,12 +48,23 @@
 #include "sd_plugin.h"
 #include "sd_text.h"
 
-#define RATE 10000
-
 /* ---- config ---------------------------------------------------------------------------------------------------- */
 static char datadir[1024];
 static char tts_plugin[1024];
 static int intonation = 1;
+static int furcsa = 0;                               /* BrailabFurcsa */
+static int sound = BRAILAB_VOICE_ORIGINAL;           /* BrailabSound */
+static const char *const SOUNDS[] = {"original", "bright", "bright-images"};    /* by brailab_voice.h's numbers */
+
+/* BrailabSound's value: a name, or its number.  Anything else is the default, as the key's absence is. */
+static int sound_of(const char *val)
+{
+    int i;
+    for (i = 0; i < (int)(sizeof SOUNDS / sizeof SOUNDS[0]); i++)
+        if (!strcasecmp(val, SOUNDS[i]) || (val[0] == '0' + i && !val[1]))
+            return i;
+    return BRAILAB_VOICE_ORIGINAL;
+}
 
 static void read_config(const char *path)
 {
@@ -65,6 +87,10 @@ static void read_config(const char *path)
             snprintf(datadir, sizeof datadir, "%s", val);
         else if (!strcmp(key, "BrailabIntonation"))
             intonation = atoi(val) != 0;
+        else if (!strcmp(key, "BrailabFurcsa"))
+            furcsa = atoi(val) != 0;
+        else if (!strcmp(key, "BrailabSound"))
+            sound = sound_of(val);
         else if (!strcmp(key, "BrailabTtsPlugin"))
             snprintf(tts_plugin, sizeof tts_plugin, "%s", val);
     }
@@ -114,8 +140,15 @@ static unsigned char *load_talkhun(int *len)
 }
 
 /* ---- speaking -------------------------------------------------------------------------------------------------- */
-enum { PC, FURCSA, TTS, NVOICES };
-static const char *VOICES[NVOICES] = {"BraiLab PC", "BraiLab PC furcsa", "BraiLab TTS"};
+enum { PC, TTS, NVOICES };
+static const char *const IDS[NVOICES] = {"brailab:pc", "brailab:tts"};      /* the voice table's rows */
+static const char *VOICES[NVOICES];                  /* their names there, which LIST VOICES gives (voice_names) */
+/* What this module listed up to 2026-12-07.  Orca stores a voice by its name, so these are still taken in SET, and
+ * never listed.  The furcsa name is the BraiLab PC voice and no more: furcsa is BrailabFurcsa's now. */
+static const struct {
+    const char *name;
+    int voice;
+} OLD_NAMES[] = {{"BraiLab PC", PC}, {"BraiLab PC furcsa", PC}, {"BraiLab TTS", TTS}};
 static brailab_voice *voice;
 static int which = PC;
 static int ssip_rate = 0, ssip_pitch = 0, ssip_volume = 100;
@@ -130,6 +163,29 @@ static int default_voice(void)
     return voice ? PC : TTS;
 }
 
+static void voice_names(void)
+{
+    int v;
+    for (v = 0; v < NVOICES; v++) {
+        const blv_info *row = blv_voice_info(blv_find(IDS[v]));
+        VOICES[v] = row ? row->name : IDS[v];        /* the table has both rows: the tests hold the names */
+    }
+}
+
+/* A name from SET: a voice offered here, or the default (set_param says when). */
+static int voice_named(const char *name)
+{
+    int v;
+    size_t i;
+    for (v = 0; v < NVOICES; v++)
+        if (have(v) && !strcmp(name, VOICES[v]))
+            return v;
+    for (i = 0; i < sizeof OLD_NAMES / sizeof OLD_NAMES[0]; i++)
+        if (have(OLD_NAMES[i].voice) && !strcmp(name, OLD_NAMES[i].name))
+            return OLD_NAMES[i].voice;
+    return default_voice();
+}
+
 static int to100(int ssip)                           /* SSIP -100..100 to the NVDA driver's 0..100 (0 is 50) */
 {
     int v = (ssip + 100) / 2;
@@ -137,7 +193,8 @@ static int to100(int ssip)                           /* SSIP -100..100 to the NV
 }
 
 /* The NVDA driver's sliders for this voice: ten tempos (SSIP 0 is the voice's own, 4) and three pitches.  The voice
- * is left at its own level and the samples are turned by the gain the other two voices get. */
+ * is left at its own level and the samples are turned by the gain the BraiLab PC voice gets.  BrailabFurcsa and
+ * BrailabSound are not this voice's: nothing here looks at them. */
 static void speak_tts(char *text)
 {
     const int rate = to100(ssip_rate), pitch = to100(ssip_pitch);
@@ -157,9 +214,8 @@ static void speak_tts(char *text)
  * seen to send them (tgeczy/ssi263-speech#47); taken for SSML, a "<" was a tag and said nothing (#23). */
 static void speak(char *text, int ssml)
 {
-    static int16_t pcm[BRAILAB_VOICE_BLOCK];
+    static int16_t pcm[BRAILAB_VOICE_BRIGHT_BLOCK];     /* room for a bright block; the original's are 4,000 */
     const int rate = to100(ssip_rate), pitch = to100(ssip_pitch), volume = to100(ssip_volume);
-    const int furcsa = which == FURCSA;
     int len, n, stopped = 0;
 
     if (ssml)
@@ -180,8 +236,14 @@ static void speak(char *text, int ssml)
     /* the NVDA driver's _timeScale, _pitchFactor and gain (brailab_voices.c) */
     if (brailab_voice_begin(voice, (const uint8_t *)text, len, blv_pitch_factor(pitch), blv_time_scale(rate),
                             furcsa, intonation, blv_gain(volume)) == 0) {
-        while ((n = brailab_voice_read(voice, pcm, BRAILAB_VOICE_BLOCK)) > 0) {
-            sd_send_audio(pcm, n, RATE);
+        /* One read is one 705 block at the utterance's own rate, and STOP is looked for after each.  A read is at
+         * most 4,000 of the chip's samples whatever the sound: 0.4 s, as 4,000 samples at 10 kHz or as 19,200 at
+         * 48 kHz (an utterance's last bright block up to 22,320, 0.465 s).  So the bright sound is asked about
+         * STOP as often per second of speech as the original.  Cutting a bright block into smaller ones would
+         * ask between samples that are already made, and stop nothing sooner. */
+        const int hz = brailab_voice_rate(voice);
+        while ((n = brailab_voice_read(voice, pcm, BRAILAB_VOICE_BRIGHT_BLOCK)) > 0) {
+            sd_send_audio(pcm, n, hz);
             if ((stopped = sd_poll_stop()) != SD_GO)
                 break;
         }
@@ -237,13 +299,9 @@ static void set_param(char *key, const char *val)
     else if (!strcmp(key, "synthesis_voice")) {
         /* The server sends every message's settings whole (its output.c), synthesis_voice=NULL for a client that
          * named none: that is the default voice, not the last client's choice (#24).  A name not offered here is
-         * a voice of another module: the default too.  "voice=MALE1" (a voice type) is not looked at: the three
-         * voices are not male, female and child. */
-        int v;
-        which = default_voice();
-        for (v = 0; v < NVOICES; v++)
-            if (have(v) && !strcmp(val, VOICES[v]))
-                which = v;
+         * a voice of another module: the default too.  "voice=MALE1" (a voice type) is not looked at: the voices
+         * are not male, female and child. */
+        which = voice_named(val);
     }
 }
 
@@ -255,6 +313,7 @@ int main(int argc, char **argv)
 
     setvbuf(stdout, NULL, _IOFBF, 1 << 16);
     signal(SIGPIPE, SIG_IGN);
+    voice_names();
     if (argc > 1)
         read_config(argv[1]);
     read_user_config();
@@ -272,22 +331,33 @@ int main(int argc, char **argv)
         free(image);
         sd_send_line(msg);
         if (*sd_plugin_why()) {
-            snprintf(msg, sizeof msg, "399-BraiLab TTS: %s", sd_plugin_why());
+            snprintf(msg, sizeof msg, "399-the software reconstruction voice: %s", sd_plugin_why());
             sd_send_line(msg);
         }
         sd_send_line("399 ERR CANT INIT MODULE");
         return 1;
     }
     free(image);
-    if (voice)
+    if (voice) {
+        char msg[200];
         sd_send_line("299-the BraiLab PC: TALKHUN0 on an emulated 8086, through a model of the PCF8200");
-    else
+        if (brailab_voice_bright(voice, sound) != 0) {  /* no memory for the bright sound: speak as the chip does */
+            sd_send_line("299-the bright sound could not be made: the original sound is used");
+            sound = BRAILAB_VOICE_ORIGINAL;
+            brailab_voice_bright(voice, sound);
+        }
+        /* what the two files came to: the one place that says which settings this session really has */
+        snprintf(msg, sizeof msg, "299-the BraiLab PC voice's settings: BrailabFurcsa %d, BrailabSound %s", furcsa,
+                 SOUNDS[sound]);
+        sd_send_line(msg);
+    } else {
         which = TTS;
+    }
     if (sd_plugin_loaded()) {
-        sd_send_line("299-BraiLab TTS: the optional voice plug-in is loaded");
+        sd_send_line("299-the software reconstruction voice: its optional plug-in is loaded");
     } else if (*sd_plugin_why()) {
         char msg[500];
-        snprintf(msg, sizeof msg, "299-BraiLab TTS is not offered: %s", sd_plugin_why());
+        snprintf(msg, sizeof msg, "299-the software reconstruction voice is not offered: %s", sd_plugin_why());
         sd_send_line(msg);
     }
     sd_send_line("299 OK LOADED SUCCESSFULLY");
