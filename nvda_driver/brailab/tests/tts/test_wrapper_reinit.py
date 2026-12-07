@@ -18,7 +18,7 @@ import sys
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DRIVERS = os.path.join(os.path.dirname(HERE), "synthDrivers")
+DRIVERS = os.path.join(os.path.dirname(os.path.dirname(HERE)), "synthDrivers")
 TTS = os.path.join(DRIVERS, "Brailab", "TTS.dll")
 
 pytestmark = [

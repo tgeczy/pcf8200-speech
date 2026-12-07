@@ -27,7 +27,7 @@ except ImportError:
     BreakCommand = None
 
 from ._brailab_native import brailab_voice
-from ._brailab_native import brailab_feed   # an utterance's first feed, and indexes with no audio behind them (#13)
+from ._brailab_shared import brailab_feed   # an utterance's first feed, and indexes with no audio behind them (#13)
 
 # Point `_` at this add-on's own catalog (locale/<language>/LC_MESSAGES/nvda.mo).
 # This driver runs inside NVDA itself, so the standard call applies: it finds the

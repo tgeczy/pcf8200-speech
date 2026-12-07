@@ -17,7 +17,7 @@ import time
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DRIVERS = os.path.join(os.path.dirname(HERE), "synthDrivers")
+DRIVERS = os.path.join(os.path.dirname(os.path.dirname(HERE)), "synthDrivers")
 WRAPPER = os.path.join(DRIVERS, "brailab_wrapper.dll")
 TTS = os.path.join(DRIVERS, "Brailab", "TTS.dll")
 

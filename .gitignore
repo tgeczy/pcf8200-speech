@@ -11,9 +11,9 @@ JATEKOK/
 *.wav
 mode_sweep/
 
-# NVDA add-on: build output and the packaged bundle.  The bundle contains
-# TTS.dll and its data files, the BraiLab authors' work: they go out in
-# release packages only, never into the repository (see NOTICE.md).
+# NVDA add-on (nvda_driver/brailab): build output and the packaged bundle.  The
+# bundle contains TTS.dll and its data files, the BraiLab authors' work: they go
+# out in release packages only, never into the repository (see NOTICE.md).
 nvda_driver/**/build/
 # build output: the add-on laid out for its tests (it holds TALKHUN0.COM), the Linux build and its packages
 /build/
@@ -38,9 +38,9 @@ src/talkhun_emu/dist/
 src/talkhun_emu/release/
 src/talkhun_emu/*.spec
 
-# emulated-addon build output (bundled deps + Arato's TALKHUN0.COM -- release only)
+# earlier releases' packages (bundled deps + Arato's TALKHUN0.COM -- release only); the NVDA add-on
+# is now built into /build/
 /release/
-nvda_driver/brailabEmulated/_stage/
 
 # The native libraries, built by each folder's csrc/build_native.py, and the wheels
 src/pcf8200/_bin/

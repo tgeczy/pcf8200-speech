@@ -17,16 +17,16 @@ from typing import Any, Callable, Dict, Optional, Tuple
 LOGGER = logging.getLogger(__name__)
 
 def _load_first_feed():
-	"""brailab_feed.py: beside this file in the add-on (build.py puts it there), two
-	folders up in the repository, where the emulated driver shares it."""
+	"""brailab_feed.py, in the _brailab_shared package beside this file: one copy for
+	this driver and the emulated one.  Loaded by its path when this file is not a
+	member of the synthDrivers package (a test that loads it alone)."""
 	try:
-		from . import brailab_feed
+		from ._brailab_shared import brailab_feed
 		return brailab_feed
 	except ImportError:
 		pass
 	import importlib.util
-	path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-						"brailab_feed.py")
+	path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_brailab_shared", "brailab_feed.py")
 	if not os.path.isfile(path):
 		return None
 	spec = importlib.util.spec_from_file_location("brailab_feed", path)

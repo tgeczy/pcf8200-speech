@@ -209,8 +209,7 @@ def test_terminate_stops_the_thread_and_closes_the_player(driver):
 def test_a_library_older_than_its_sources_is_not_packed(tmp_path):
     """#18: build.py packed whatever talkhun.dll was there, however old."""
     import time
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    sys.path.insert(0, os.path.join(root, "src", "talkhun_emu", "csrc"))
+    sys.path.insert(0, os.path.join(conftest.ROOT, "src", "talkhun_emu", "csrc"))
     import build_native
     lib = tmp_path / "talkhun.dll"
     lib.write_bytes(b"")

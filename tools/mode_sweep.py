@@ -58,8 +58,7 @@ from ctypes import wintypes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DRIVER = os.path.join(ROOT, 'nvda_driver',
-                      'BraiLab PC Beszédszintetizátor', 'synthDrivers')
+DRIVER = os.path.join(ROOT, 'nvda_driver', 'brailab', 'synthDrivers')
 WRAPPER = os.path.join(DRIVER, 'brailab_wrapper.dll')
 TTS = os.path.join(DRIVER, 'Brailab', 'TTS.dll')
 OUTDIR = os.path.join(ROOT, 'mode_sweep')

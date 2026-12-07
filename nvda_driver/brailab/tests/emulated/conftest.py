@@ -31,7 +31,7 @@ import time
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ADDON_SRC = os.path.dirname(HERE)
+ADDON_SRC = os.path.dirname(os.path.dirname(HERE))        # nvda_driver/brailab
 ROOT = os.path.dirname(os.path.dirname(ADDON_SRC))
 STAGE = os.path.join(ROOT, "build", "test-addon")
 

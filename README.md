@@ -39,8 +39,11 @@ What makes the sound is in `src/`; each system it speaks on has its own folder.
   `build_android.sh` builds its library ([README](src/platforms/android/README.md))
 - `src/platforms/sapi/`: the voices as a Windows SAPI 5 engine, 32- and 64-bit;
   a first build, not released ([README](src/platforms/sapi/README.md))
-- `nvda_driver/`: the NVDA add-ons: the emulated BraiLab PC, and the driver for
-  the original `TTS.dll` (`synthDrivers/brailab.py`)
+- `nvda_driver/brailab/`: the NVDA add-on, with two synthesizers: the emulated
+  BraiLab PC (`synthDrivers/brailabEmulated.py`), and the driver for the
+  original `TTS.dll` (`synthDrivers/brailab.py`); `build.py` there makes
+  `build/brailab-<version>.nvda-addon`. They were two add-ons before; this one
+  offers to remove those when NVDA starts
 - `src/brailab_wrapper.cpp`, `include/`: `brailab_wrapper.dll`, which that
   driver uses (see below)
 - `dos_speaker/`: for DOS: BRAISPK, which stands in for the BraiLab PC adapter
@@ -177,8 +180,11 @@ saját mappája van.
   `build_android.sh` fordítja le ([README](src/platforms/android/README.md))
 - `src/platforms/sapi/`: a hangok Windows SAPI 5 beszédmotorként, 32 és 64 bites
   változatban; első változat, még nincs kiadva ([README](src/platforms/sapi/README.md))
-- `nvda_driver/`: az NVDA-bővítmények: az emulált BraiLab PC, és az eredeti
-  `TTS.dll` illesztője (`synthDrivers/brailab.py`)
+- `nvda_driver/brailab/`: az NVDA-bővítmény, két beszédszintetizátorral: az
+  emulált BraiLab PC (`synthDrivers/brailabEmulated.py`), és az eredeti
+  `TTS.dll` illesztője (`synthDrivers/brailab.py`); az ottani `build.py` készíti
+  el a `build/brailab-<verzió>.nvda-addon` fájlt. Korábban ez két bővítmény
+  volt; ez a mostani az NVDA indulásakor felajánlja azok eltávolítását
 - `src/brailab_wrapper.cpp`, `include/`: a `brailab_wrapper.dll`, amelyet ez az
   illesztő használ (lásd lent)
 - `dos_speaker/`: DOS-ra: a BRAISPK, amely a BraiLab PC adapterét helyettesíti

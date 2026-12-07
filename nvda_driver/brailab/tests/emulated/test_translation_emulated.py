@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The emulated add-on in English and Hungarian.
+"""The emulated driver in English and Hungarian.
 
 The driver calls addonHandler.initTranslation(), as NVDA add-ons do.  The fake
 below does what NVDA's own does (addonHandler/__init__.py: getTranslationsInstance
@@ -74,7 +74,10 @@ def test_every_string_in_the_driver_has_a_hungarian_translation():
     assert used | {"Brailab PC (emulated, C test)"} == set(HUNGARIAN)
     sys.path.insert(0, os.path.dirname(SRC))
     import po2mo
-    assert dict(p for p in po2mo.parse_po(PO) if p[0]) == HUNGARIAN, "update the .po and this test together"
+    # the catalog is the whole add-on's (tests/addon holds it to every file's strings); these are this driver's
+    catalog = dict(po2mo.parse_po(PO))
+    assert {english: catalog.get(english) for english in HUNGARIAN} == HUNGARIAN, \
+        "update the .po and this test together"
 
 
 def test_the_staged_add_on_carries_a_catalog_gettext_can_read():
@@ -114,10 +117,7 @@ def test_the_test_build_is_hungarian_too(tmp_path):
     sys.path.insert(0, SRC)
     import build
     stage = str(tmp_path / "stage")
-    manifest = build.read(os.path.join(SRC, "manifest.ini"))
-    driver = build.read(os.path.join(SRC, "synthDrivers", "brailabEmulated.py")).replace(
-        '"Brailab PC (emulated, PCF8200)"', '"Brailab PC (emulated, C test)"')
-    build.lay_out(stage, "brailabEmulatedC", build.ENGINE + "_test", manifest, driver)
+    assert build.lay_out(stage, test=True) == ["brailabEmulatedC"]
     hu = build.read(os.path.join(stage, "locale", "hu", "manifest.ini"))
     assert 'summary = "BraiLab PC (emulált, C teszt)"' in hu
     staged = build.read(os.path.join(stage, "synthDrivers", "brailabEmulatedC.py"))

@@ -18,7 +18,7 @@ import types
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ADDON = os.path.dirname(HERE)
+ADDON = os.path.dirname(os.path.dirname(HERE))            # nvda_driver/brailab
 DRIVERS = os.path.join(ADDON, "synthDrivers")
 
 

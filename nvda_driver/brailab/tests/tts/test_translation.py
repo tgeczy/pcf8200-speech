@@ -16,7 +16,7 @@ import pytest
 from test_pitch_path import driverModule  # noqa: F401  (a fixture)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ADDON = os.path.dirname(HERE)
+ADDON = os.path.dirname(os.path.dirname(HERE))
 PO = os.path.join(ADDON, "locale", "hu", "LC_MESSAGES", "nvda.po")
 MO = os.path.join(ADDON, "locale", "hu", "LC_MESSAGES", "nvda.mo")
 
@@ -53,7 +53,9 @@ def test_every_string_in_the_driver_has_a_hungarian_translation():
     with open(os.path.join(ADDON, "synthDrivers", "brailab.py"), encoding="utf-8") as f:
         used = set(re.findall(r'\b_\("([^"]+)"\)', f.read()))
     assert used == set(HUNGARIAN), "update the .po and this test together"
-    assert dict(p for p in _build().parse_po(PO) if p[0]) == HUNGARIAN
+    # the catalog is the whole add-on's (tests/addon holds it to every file's strings); these are this driver's
+    catalog = dict(_build().parse_po(PO))
+    assert {english: catalog.get(english) for english in HUNGARIAN} == HUNGARIAN
 
 
 def test_the_committed_mo_is_what_the_po_compiles_to(tmp_path):
@@ -95,7 +97,7 @@ def test_the_manifests_are_english_with_a_hungarian_override():
         return {k: v.strip().strip('"') for k, v in re.findall(r'(?m)^(\w+)\s*=\s*(.+)$', text)}
     base = read(os.path.join(ADDON, "manifest.ini"))
     hu = read(os.path.join(ADDON, "locale", "hu", "manifest.ini"))
-    assert base["name"] == "BraiLab PC Beszédszintetizátor", "the add-on's identity must not change"
-    assert "Hungarian speech synthesizer" in base["summary"]
+    assert base["name"] == "brailab", "the add-on's identity must not change"
+    assert "Hungarian speech synthesizers" in base["summary"]
     assert set(hu) == {"summary", "description"}
     assert "beszédszintetizátor" in hu["summary"]

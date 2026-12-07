@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """Compile gettext .po files to .mo, as `msgfmt -o nvda.mo nvda.po` would.
 
-Both NVDA add-ons' build scripts use this, so neither needs GNU gettext.  It
-handles what our catalogs contain: plain msgid/msgstr pairs, no plurals and no
-contexts.
+The NVDA add-on's build script (brailab/build.py) and its tests use this, so
+neither needs GNU gettext.  It handles what our catalog contains: plain
+msgid/msgstr pairs, no plurals and no contexts.
 """
 import os
 import re

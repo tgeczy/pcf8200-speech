@@ -94,6 +94,15 @@ jobs:
       - name: Run the chip_synth suite
         run: python -m pytest src/talkhun_emu/tests -v
 
+      # The NVDA add-on (nvda_driver/brailab), without NVDA: its manifest and catalog, and the plug-in that
+      # offers to remove the two add-ons it replaces (which are found, that nothing else is touched, that
+      # nothing is removed without a Yes).  configobj is what NVDA reads a manifest with.  The tests that lay
+      # the package out need the Windows library and skip here.
+      - name: Run the NVDA add-on's package and migration tests
+        run: |
+          pip install configobj
+          python -m pytest nvda_driver/brailab/tests/addon -v
+
       - name: The examples must still run
         run: |
           cd src/pcf8200/examples
