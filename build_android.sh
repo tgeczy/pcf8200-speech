@@ -124,7 +124,8 @@ objects() {
 }
 
 # 16 KB pages (Android 15's devices); libc++ inside the one library, its symbols kept in it
-LINK="-static-libstdc++ -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -Wl,--build-id=none -lm -ldl"
+# --no-undefined: a name nothing defines stops the build here, not the library's loading on a device
+LINK="-static-libstdc++ -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -Wl,--build-id=none -Wl,--no-undefined -lm -ldl"
 
 if [ "$TEST" = 1 ]; then
     for ABI in $ABIS; do

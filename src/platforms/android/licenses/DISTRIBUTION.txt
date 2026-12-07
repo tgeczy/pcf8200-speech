@@ -18,8 +18,9 @@ The voice "BraiLab PC (PCF8200 emulation)" is spoken by the BraiLab PC's own
 program for DOS, TALKHUN0.COM (version 2, 1991), which the app carries
 unmodified. It is the work of Vaspöri Teréz and Arató András, and the
 copyright belongs to them. It is not ours and is not covered by the licenses
-above; it is distributed with its authors' agreement, free of charge, for
-blind and visually impaired users. Not for sale.
+above. What its authors agreed to, and when, is in NOTICE.md in the source
+repository. Free of charge, for blind and visually impaired users. Not for
+sale.
 
 Where this app also offers the voice "BraiLab (software reconstruction)", it
 comes from a binary plug-in with its own notice under Full licenses.

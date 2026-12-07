@@ -20,9 +20,9 @@ Every voice is Hungarian (`hu-HU`).
 ## What is and is not built from this repository
 
 - The app, the voice table, the chip model and the host that runs the program are built from this repository.
-- `TALKHUN0.COM` is not ours: it is the BraiLab authors' program, carried unmodified and distributed with their
-  permission. See `NOTICE.md` at the repository root and `licenses/DISTRIBUTION.txt`, which the app shows under
-  "About and licences".
+- `TALKHUN0.COM` is not ours: it is the BraiLab authors' program, carried unmodified. `NOTICE.md` at the repository
+  root says what its authors agreed to; `licenses/DISTRIBUTION.txt` is what the app shows under "About and
+  licences".
 - The reconstruction voice comes from an optional binary plug-in (`libbrailab_tts.so` and its two data files). It is
   not built from this repository and a plain build does not contain it.
 
