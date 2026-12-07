@@ -92,6 +92,9 @@ class Nvda(object):
         self.restarts = 0
         self.timers = []            # (seconds, function) of each timer started
         self.cancelled = 0
+        self.menu = []              # the items in NVDA's Tools menu that are this add-on's
+        self.handlers = {}          # menu item -> what a click on it calls
+        self.no_menu = False        # NVDA's interface is not there to put a menu item in
         self.log = Log()
         self.args = types.SimpleNamespace(secure=False, launcher=False)
 
@@ -99,6 +102,19 @@ class Nvda(object):
         """the timer comes due"""
         for _seconds, function in self.timers:
             function()
+
+    def click(self):
+        """the user chooses the Tools menu item"""
+        (item,) = self.menu
+        self.handlers[item](None)
+
+
+class MenuItem(object):
+    def __init__(self, n, label, help_text):
+        self.n, self.label, self.help, self.Id, self.destroyed = n, label, help_text, 1000 + len(n.menu), False
+
+    def Destroy(self):
+        self.destroyed = True
 
 
 def _carried(tmp_path, *old_names):
@@ -153,8 +169,32 @@ def nvda(monkeypatch, tmp_path):
     def messageBox(text, title=None, style=0, parent=None):
         n.boxes.append((text, title, style))
         return n.answers.pop(0) if n.answers else NO
-    mod("gui", messageBox=messageBox)
-    mod("wx", YES=YES, NO=NO, YES_NO=YES | NO, OK=4, ICON_WARNING=256, CallAfter=lambda f, *a, **k: f(*a, **k))
+
+    class ToolsMenu(object):
+        def Append(self, item_id, label, help_text=""):
+            item = MenuItem(n, label, help_text)
+            n.menu.append(item)
+            return item
+
+        def Remove(self, item_id):
+            (item,) = [i for i in n.menu if i.Id == item_id]
+            n.menu.remove(item)
+
+    class Tray(object):
+        toolsMenu = ToolsMenu()
+
+        def Bind(self, event, handler, item):
+            n.handlers[item] = handler
+
+    class Frame(object):
+        @property
+        def sysTrayIcon(self):
+            if n.no_menu:
+                raise AttributeError("sysTrayIcon")
+            return Tray()
+    mod("gui", messageBox=messageBox, mainFrame=Frame())
+    mod("wx", YES=YES, NO=NO, YES_NO=YES | NO, OK=4, ICON_WARNING=256, ID_ANY=-1, EVT_MENU=object(),
+        CallAfter=lambda f, *a, **k: f(*a, **k))
 
     def restart():
         n.restarts += 1
@@ -280,6 +320,7 @@ def test_without_an_older_add_on_nothing_happens(nvda):
     n.addons = [a for a in _installed() if a.name not in (TTS_ADDON, EMULATED_ADDON)]
     p = plugin.GlobalPlugin()
     assert p._timer is None and n.timers == [] and n.boxes == [] and n.log.at("warning") == []
+    assert n.menu == [], "a menu item with nothing to ask about"
     p._ask()                                    # even if it were asked to
     assert n.boxes == [] and n.restarts == 0
     assert all(a.requests == 0 for a in n.addons)
@@ -396,7 +437,7 @@ def test_nothing_on_a_secure_screen_or_in_the_installer(nvda, where):
     n.addons = _installed()
     setattr(n.args, where, True)
     p = plugin.GlobalPlugin()
-    assert p._timer is None and n.timers == [] and n.listed == 0 and n.boxes == []
+    assert p._timer is None and n.timers == [] and n.listed == 0 and n.boxes == [] and n.menu == []
     p.terminate()
 
 
@@ -425,6 +466,76 @@ def test_an_error_while_asking_is_logged_not_raised(nvda, monkeypatch):
     assert all(a.requests == 0 for a in n.addons)
 
 
+# ---- a question that was missed, or answered No: the Tools menu ---------------------------------------------------
+
+def test_while_an_older_add_on_is_there_the_tools_menu_can_ask(nvda):
+    n, plugin = nvda
+    n.addons = _installed()
+    p = plugin.GlobalPlugin()
+    assert [i.label for i in n.menu] == ["Remove the older BraiLab add-ons..."] and n.menu[0].help
+    n.answers = [NO]
+    n.fire()                                    # the question at start-up: No
+    assert len(n.menu) == 1, "after a No the question must still be within reach"
+    n.answers = [YES, NO]
+    n.click()
+    assert len(n.boxes) == 3 and n.boxes[1][0] == n.boxes[0][0], "the menu asks the same question"
+    assert [a.requests for a in n.addons if a.name in (TTS_ADDON, EMULATED_ADDON)] == [1, 1]
+    assert n.menu == [], "settled: the item goes"
+    p.terminate()
+
+
+def test_asked_from_the_menu_first_the_timer_does_not_ask_again(nvda):
+    n, plugin = nvda
+    n.addons = _installed()
+    plugin.GlobalPlugin()
+    n.answers = [NO]
+    n.click()
+    assert n.cancelled == 1 and len(n.boxes) == 1
+
+
+def test_a_second_question_is_not_opened_over_the_first(nvda):
+    """The message box is modal but NVDA's main loop goes on under it: the timer coming due, or the menu
+    chosen again, while it is open."""
+    n, plugin = nvda
+    n.addons = _installed()
+    p = plugin.GlobalPlugin()
+    inner = []
+
+    def box(text, title=None, style=0, parent=None):
+        n.boxes.append((text, title, style))
+        if len(n.boxes) == 1:
+            p._ask()                            # comes due while the first is open
+            inner.append(len(n.boxes))
+        return NO
+    sys.modules["gui"].messageBox = box
+    p._ask()
+    assert inner == [1] and len(n.boxes) == 1
+
+
+def test_terminate_takes_the_menu_item_away(nvda):
+    """or reloading the plug-ins would leave two"""
+    n, plugin = nvda
+    n.addons = _installed()
+    p = plugin.GlobalPlugin()
+    item = n.menu[0]
+    p.terminate()
+    assert n.menu == [] and item.destroyed
+    plugin.GlobalPlugin()
+    assert len(n.menu) == 1
+
+
+def test_without_a_menu_the_question_is_still_asked(nvda):
+    n, plugin = nvda
+    n.addons = _installed()
+    n.no_menu = True
+    p = plugin.GlobalPlugin()
+    assert n.menu == [] and len(n.log.at("error")) == 1 and len(n.timers) == 1
+    n.answers = [YES, NO]
+    n.fire()
+    assert [a.requests for a in n.addons if a.name in (TTS_ADDON, EMULATED_ADDON)] == [1, 1]
+    p.terminate()
+
+
 # ---- the words ------------------------------------------------------------------------------------------------------
 
 def _translatable(path):
@@ -442,12 +553,14 @@ def _hungarian():
 
 def test_every_question_has_a_hungarian_translation_with_its_placeholders():
     strings = _translatable(os.path.join(PLUGINS, "brailabAddon", "oldAddons.py"))
-    assert len(strings) == 4
+    assert len(strings) == 6
     catalog = _hungarian()
     for english in strings:
         hungarian = catalog.gettext(english)
         assert hungarian != english, "not translated: %r" % english[:50]
-        assert english.count("{names}") == hungarian.count("{names}") == 1
+        # the four messages name the add-ons; the Tools menu item's label and help do not
+        assert english.count("{names}") == hungarian.count("{names}") == (0 if "\n" not in english else 1)
+        assert english.endswith("...") == hungarian.endswith("...")
         assert english.count("\n") == hungarian.count("\n"), "the lines differ: %r" % english[:50]
 
 

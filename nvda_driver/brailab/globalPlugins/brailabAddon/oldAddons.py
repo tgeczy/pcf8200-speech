@@ -14,9 +14,15 @@ the add-ons folder is listed in, and nothing says which one speaks.
 So, as in panthera-speech (globalPlugins/pantheraData.py) and ssi263-speech (globalPlugins/ssi263Speech): the
 older add-ons that are running are named and the user is asked; on a Yes each is marked with NVDA's own
 Addon.requestRemove(), which removes it when NVDA next starts, and a restart is offered.  Nothing is removed
-without the Yes: they are the user's add-ons.  A No leaves them, and the question comes again at the next start,
-because the state it is about has not gone away.  An add-on already marked for removal is not asked about and
-not marked again.
+without the Yes: they are the user's add-ons.  A No leaves them, and the question comes again at every start
+until it is settled (panthera-speech's rule: no "do not ask again", because the state it is about has not gone
+away), and meanwhile NVDA's Tools menu has an item that asks it on purpose, for a question that was missed.  An
+add-on already marked for removal is not asked about and not marked again.
+
+Until the Yes and the restart both add-ons are installed, and NVDA speaks as before: whichever copy of a driver
+is first on the package path is a whole one, with its own modules beside it, because this add-on's private
+packages have names no earlier add-on used (tests/addon/test_both_installed.py).  NVDA loads its synthesizer
+before any global plug-in (core.main), so the question is spoken by the voice the user already had.
 
 An older add-on is offered only when THIS package carries, whole, the driver that replaces it.  A package built
 without TTS.dll (build.py --without-tts) has no Brailab PC driver, and must leave the TTS.dll add-on alone.  That
@@ -159,6 +165,16 @@ def not_removed(addons):
     return _("NVDA could not mark for removal:\n{names}\n\n"
              "To remove by hand, open the Add-on Store from the Tools menu and look under Installed add-ons."
              ).format(names=_lines(addons))
+
+
+def menu_label():
+    # Translators: an item in NVDA's Tools menu, there while an older BraiLab add-on is still installed.
+    return _("Remove the older BraiLab add-ons...")
+
+
+def menu_help():
+    # Translators: the help text of the Tools menu item that offers to remove the older BraiLab add-ons.
+    return _("Asks whether to remove the older BraiLab add-ons that this add-on replaces.")
 
 
 def restart_question(addons):

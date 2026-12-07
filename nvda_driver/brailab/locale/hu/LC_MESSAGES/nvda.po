@@ -117,3 +117,13 @@ msgstr ""
 "{names}\n"
 "\n"
 "Szeretné most újraindítani az NVDA-t?"
+
+#. Translators: an item in NVDA's Tools menu, there while an older BraiLab add-on is still installed.
+#: globalPlugins/brailabAddon/oldAddons.py
+msgid "Remove the older BraiLab add-ons..."
+msgstr "A régebbi BraiLab bővítmények eltávolítása..."
+
+#. Translators: the help text of the Tools menu item that offers to remove the older BraiLab add-ons.
+#: globalPlugins/brailabAddon/oldAddons.py
+msgid "Asks whether to remove the older BraiLab add-ons that this add-on replaces."
+msgstr "Megkérdezi, hogy eltávolítsa-e a régebbi BraiLab bővítményeket, amelyeket ez a bővítmény vált fel."
