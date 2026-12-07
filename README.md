@@ -37,6 +37,8 @@ What makes the sound is in `src/`; each system it speaks on has its own folder.
   Orca; `build_linux.sh` builds it ([README](src/platforms/speechd/README-linux.md))
 - `src/platforms/android/`: the voices as an Android text-to-speech engine;
   `build_android.sh` builds its library ([README](src/platforms/android/README.md))
+- `src/platforms/sapi/`: the voices as a Windows SAPI 5 engine, 32- and 64-bit;
+  a first build, not released ([README](src/platforms/sapi/README.md))
 - `nvda_driver/`: the NVDA add-ons: the emulated BraiLab PC, and the driver for
   the original `TTS.dll` (`synthDrivers/brailab.py`)
 - `src/brailab_wrapper.cpp`, `include/`: `brailab_wrapper.dll`, which that
@@ -173,6 +175,8 @@ saját mappája van.
   a `build_linux.sh` fordítja le ([README](src/platforms/speechd/README-linux.md))
 - `src/platforms/android/`: a hangok androidos beszédmotorként; a könyvtárát a
   `build_android.sh` fordítja le ([README](src/platforms/android/README.md))
+- `src/platforms/sapi/`: a hangok Windows SAPI 5 beszédmotorként, 32 és 64 bites
+  változatban; első változat, még nincs kiadva ([README](src/platforms/sapi/README.md))
 - `nvda_driver/`: az NVDA-bővítmények: az emulált BraiLab PC, és az eredeti
   `TTS.dll` illesztője (`synthDrivers/brailab.py`)
 - `src/brailab_wrapper.cpp`, `include/`: a `brailab_wrapper.dll`, amelyet ez az

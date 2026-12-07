@@ -1,0 +1,26 @@
+BraiLab SAPI voices: distribution and licenses
+
+Copyright (c) 2026 Tamas Geczy
+
+This package is free software under the MIT License (LICENSE-MIT.txt): the
+model of the Philips PCF8200 speech chip, the host that runs the BraiLab PC's
+program, the voice table and the SAPI engine itself.
+
+Its emulated processor, the Intel 8086, is MAME's, and keeps its own
+BSD-3-Clause license and copyright notice (MAME-8086-core-BSD-3-Clause.txt,
+MAME-8086-core-provenance.txt).
+
+The source, and how to build this package, are at:
+https://github.com/tgeczy/pcf8200-speech
+
+The voice "BraiLab PC (PCF8200 emulation)" is spoken by the BraiLab PC's own
+program for DOS, TALKHUN0.COM (version 2, 1991), which this package carries
+unmodified in its data folder. It is the work of Vaspöri Teréz and Arató
+András, and the copyright belongs to them. It is not ours and is not covered
+by the licenses above. What its authors agreed to, and when, is in NOTICE.md
+beside this file. Free of charge, for blind and visually impaired users. Not
+for sale.
+
+Where this package also offers the voice "BraiLab (software reconstruction)",
+it comes from a binary plug-in with its own notice beside this file
+(plugin-*.txt).
