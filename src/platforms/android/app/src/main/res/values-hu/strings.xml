@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="hungarian_ui">true</bool>
+
+    <string name="intro">A BraiLab PC, a vak számítógép-használóknak készült magyar beszédszintetizátor hangja, Android beszédmotorként. Itt a készülék saját beszédprogramja fut egy emulált processzoron, és beszédchipjének, a Philips PCF8200-nak a modelljén keresztül szólal meg: semmi sincs előre felvéve. Minden hang magyarul beszél.</string>
+
+    <string name="voice_heading">Hang</string>
+    <string name="voice_button">Hang: %1$s</string>
+    <string name="voice_loading">Hang: betöltés…</string>
+    <string name="voice_none">Az alkalmazásnak ebben a példányában egyetlen hang sem tud megszólalni.</string>
+    <string name="voice_none_why">Az alkalmazásnak ebben a példányában egyetlen hang sem tud megszólalni: %1$s</string>
+    <string name="override_voice">Ez a hang szóljon minden alkalmazásban</string>
+    <string name="override_voice_help">A képernyőolvasó egyszer kér hangot a beszédmotortól, és azt megjegyzi. Ha ez be van kapcsolva, az itt kiválasztott hang azonnal, minden alkalmazásban hallható. Kikapcsolva az az alkalmazás, amelyik e hangok egyikét név szerint kéri, a kért hangot kapja.</string>
+    <string name="every_language">Bármilyen nyelvű szöveg felolvasása</string>
+    <string name="every_language_help">A BraiLab minden hangja magyar. Ha ez be van kapcsolva, a beszédmotor a más nyelvű szöveget is elfogadja, és a magyar hangján olvassa fel, így a más nyelvre állított készülék sem marad néma. Kikapcsolva azt közli az Androiddal, hogy csak magyarul beszél.</string>
+
+    <string name="rate_heading">Sebesség</string>
+    <string name="rate_name">Beszédsebesség</string>
+    <string name="rate_help">Az alapérték 50. Az alkalmazás által kért sebesség, például a rendszer beszédsebessége vagy a képernyőolvasó saját beállítása, erre épül rá.</string>
+    <string name="pitch_heading">Hangmagasság</string>
+    <string name="pitch_name">Hangmagasság</string>
+    <string name="pitch_help">Az alapérték 50. Az alkalmazás által kért hangmagasság erre épül rá, például amikor a képernyőolvasó a nagybetűket magasabb hangon mondja.</string>
+    <string name="volume_heading">Hangerő</string>
+    <string name="volume_name">A beszédmotor hangereje</string>
+    <string name="volume_help">A beszédmotor saját hangereje; az Android akadálymentesítési vagy médiahangereje ezen felül is érvényes. Az alapérték 90.</string>
+    <string name="value_default">%1$d, alapérték</string>
+
+    <string name="options_heading">A hang beállításai</string>
+    <string name="intonation">Hanglejtés</string>
+    <string name="intonation_help">Kikapcsolva minden tagmondat végig azon a hangmagasságon szól, amelyen elkezdődik.</string>
+    <string name="mirror_images">Fényes hang: tükörképek (kísérleti)</string>
+    <string name="mirror_images_help">Csak a fényes hangokra hat. Ezek a mássalhangzók sziszegését 5 kHz fölött is megszólaltatják; ha ez be van kapcsolva, ott a magánhangzók tükörképei is hallhatók. Kísérleti, alapértelmezés szerint ki van kapcsolva.</string>
+
+    <string name="try_heading">Kipróbálás</string>
+    <string name="speak_sample">Minta felolvasása</string>
+    <string name="stop">Leállítás</string>
+    <string name="status_speaking">Beszél…</string>
+    <string name="status_spoken">A minta elhangzott.</string>
+    <string name="status_stopped">Leállítva.</string>
+    <string name="status_failed">A hang nem tudott megszólalni: %1$s</string>
+    <string name="status_failed_plain">A hang nem tudott megszólalni.</string>
+
+    <string name="system_heading">Rendszerbeállítások</string>
+    <string name="system_help">Ahhoz, hogy a képernyőolvasó és a többi alkalmazás is ezen a hangon szóljon, válassza a BraiLabot előnyben részesített motornak a rendszer szövegfelolvasási beállításaiban.</string>
+    <string name="open_tts_settings">A szövegfelolvasás beállításainak megnyitása</string>
+    <string name="no_settings">Ezen a készüléken nem sikerült megnyitni a beállításokat.</string>
+
+    <string name="about_heading">Névjegy és licencek</string>
+    <string name="about_button">Névjegy és licencek</string>
+    <string name="about_version">BraiLab Androidra, %1$s verzió.</string>
+    <string name="licences_full">A licencek teljes szövege</string>
+    <string name="licences_none">Az alkalmazásnak ez a példánya nem tartalmaz licencszövegeket.</string>
+    <string name="close">Bezárás</string>
+    <string name="cancel">Mégse</string>
+</resources>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">BraiLab</string>
+    <string name="engine_name" translatable="false">BraiLab</string>
+
+    <!-- The phrase the sample button and the system's "listen to an example" speak: Hungarian in every interface
+         language, as every voice is Hungarian. -->
+    <string name="sample_text" translatable="false">Jó napot kívánok! Ez a BraiLab hangja.</string>
+
+    <!-- false here, true in values-hu: the voice names are shown in Hungarian in a Hungarian interface. -->
+    <bool name="hungarian_ui">false</bool>
+
+    <string name="intro">The voice of the BraiLab PC, the Hungarian speech synthesizer built for blind computer users, as a speech engine for Android. The device\'s own speech program runs here on an emulated processor and speaks through a model of its speech chip, the Philips PCF8200: nothing is recorded. Every voice speaks Hungarian.</string>
+
+    <string name="voice_heading">Voice</string>
+    <string name="voice_button">Voice: %1$s</string>
+    <string name="voice_loading">Voice: loading…</string>
+    <string name="voice_none">No voice can speak in this copy of the app.</string>
+    <string name="voice_none_why">No voice can speak in this copy of the app: %1$s</string>
+    <string name="override_voice">Use this voice in every app</string>
+    <string name="override_voice_help">A screen reader asks the engine for a voice once and keeps it. With this on, the voice chosen here is heard straight away in every app. Off, an app that asks for one of these voices by name gets the one it asks for.</string>
+    <string name="every_language">Speak text of every language</string>
+    <string name="every_language_help">Every BraiLab voice is Hungarian. With this on, the engine also accepts text in other languages and reads it with its Hungarian voice, so a device set to another language is not left silent. Off, it tells Android that it speaks Hungarian only.</string>
+
+    <string name="rate_heading">Rate</string>
+    <string name="rate_name">Speech rate</string>
+    <string name="rate_help">50 is the default. The rate an app asks for, such as the system\'s speech rate or a screen reader\'s own, is applied on top.</string>
+    <string name="pitch_heading">Pitch</string>
+    <string name="pitch_name">Pitch</string>
+    <string name="pitch_help">50 is the default. An app\'s pitch is applied on top, such as a screen reader\'s higher pitch for capital letters.</string>
+    <string name="volume_heading">Volume</string>
+    <string name="volume_name">Engine volume</string>
+    <string name="volume_help">The engine\'s own level; Android\'s accessibility or media volume still applies. 90 is the default.</string>
+    <string name="value_default">%1$d, default</string>
+
+    <string name="options_heading">Voice options</string>
+    <string name="intonation">Intonation</string>
+    <string name="intonation_help">Off, each clause is held at the pitch it starts on.</string>
+    <string name="mirror_images">Bright voice: mirror images (experimental)</string>
+    <string name="mirror_images_help">For the bright voices only. They carry the hiss of the consonants on above 5 kHz; with this on, the vowels\' mirror images are heard up there as well. Experimental, and off by default.</string>
+
+    <string name="try_heading">Try it</string>
+    <string name="speak_sample">Speak a sample</string>
+    <string name="stop">Stop</string>
+    <string name="status_speaking">Speaking…</string>
+    <string name="status_spoken">The sample was spoken.</string>
+    <string name="status_stopped">Stopped.</string>
+    <string name="status_failed">The voice could not speak: %1$s</string>
+    <string name="status_failed_plain">The voice could not speak.</string>
+
+    <string name="system_heading">System settings</string>
+    <string name="system_help">To hear this voice from a screen reader and from other apps, choose BraiLab as the preferred engine in the system\'s text-to-speech settings.</string>
+    <string name="open_tts_settings">Open text-to-speech settings</string>
+    <string name="no_settings">Could not open the settings on this device.</string>
+
+    <string name="about_heading">About and licences</string>
+    <string name="about_button">About and licences</string>
+    <string name="about_version">BraiLab for Android, version %1$s.</string>
+    <string name="licences_full">Full licences</string>
+    <string name="licences_none">This copy of the app carries no licence texts.</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+</resources>

@@ -31,8 +31,12 @@ What makes the sound is in `src/`; each system it speaks on has its own folder.
   with a C core ([README](src/pcf8200/README.md))
 - `src/klatt/`: a cascade/parallel formant synthesizer in C, after Klatt's two
   papers ([README](src/klatt/README.md))
+- `src/voices/`: the voice table: every voice by one id and one name, and what
+  the sliders mean, shared by the front ends that have no Python
 - `src/platforms/speechd/`: the voices for Linux, a speech-dispatcher module for
   Orca; `build_linux.sh` builds it ([README](src/platforms/speechd/README-linux.md))
+- `src/platforms/android/`: the voices as an Android text-to-speech engine;
+  `build_android.sh` builds its library ([README](src/platforms/android/README.md))
 - `nvda_driver/`: the NVDA add-ons: the emulated BraiLab PC, and the driver for
   the original `TTS.dll` (`synthDrivers/brailab.py`)
 - `src/brailab_wrapper.cpp`, `include/`: `brailab_wrapper.dll`, which that
@@ -163,8 +167,12 @@ saját mappája van.
   C nyelvű maggal ([README](src/pcf8200/README.md))
 - `src/klatt/`: kaszkád/párhuzamos formánsszintetizátor C nyelven, Klatt két
   cikke alapján ([README](src/klatt/README.md))
+- `src/voices/`: a hangtáblázat: minden hang egy azonosítóval és egy névvel, és
+  hogy mit jelentenek a csúszkák; a Python nélküli felületek közös része
 - `src/platforms/speechd/`: a hangok Linuxra, speech-dispatcher modul az Orcához;
   a `build_linux.sh` fordítja le ([README](src/platforms/speechd/README-linux.md))
+- `src/platforms/android/`: a hangok androidos beszédmotorként; a könyvtárát a
+  `build_android.sh` fordítja le ([README](src/platforms/android/README.md))
 - `nvda_driver/`: az NVDA-bővítmények: az emulált BraiLab PC, és az eredeti
   `TTS.dll` illesztője (`synthDrivers/brailab.py`)
 - `src/brailab_wrapper.cpp`, `include/`: a `brailab_wrapper.dll`, amelyet ez az
