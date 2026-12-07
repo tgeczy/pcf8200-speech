@@ -28,8 +28,16 @@
     <string name="options_heading">A hang beállításai</string>
     <string name="intonation">Hanglejtés</string>
     <string name="intonation_help">Kikapcsolva minden tagmondat végig azon a hangmagasságon szól, amelyen elkezdődik.</string>
-    <string name="mirror_images">Fényes hang: tükörképek (kísérleti)</string>
-    <string name="mirror_images_help">Csak a fényes hangokra hat. Ezek a mássalhangzók sziszegését 5 kHz fölött is megszólaltatják; ha ez be van kapcsolva, ott a magánhangzók tükörképei is hallhatók. Kísérleti, alapértelmezés szerint ki van kapcsolva.</string>
+    <string name="furcsa">Furcsa hang</string>
+    <string name="furcsa_help">A BraiLab saját második hangja, ahogyan a programja előállítja.</string>
+    <string name="sound_button">Hangzás: %1$s</string>
+    <string name="sound_heading">Hangzás</string>
+    <string name="sound_original">Eredeti (10 kHz)</string>
+    <string name="sound_bright">Fényes (48 kHz)</string>
+    <string name="sound_images">Fényes, tükörképekkel (48 kHz, kísérleti)</string>
+    <string name="sound_own">a hang sajátja</string>
+    <string name="sound_help">Az eredeti a chip saját hangzása. A fényes a mássalhangzók sziszegését 5 kHz fölött is megszólaltatja; tükörképekkel ott a magánhangzók tükörképei is hallhatók.</string>
+    <string name="options_not_for_voice">A furcsa hang és a hangzás a BraiLab PC (PCF8200 emuláció) hanghoz tartozik. A most kiválasztott hangnak egyik sincs, ezért itt ki vannak kapcsolva; amit beállított, visszatér, ha újra azt a hangot választja.</string>
 
     <string name="try_heading">Kipróbálás</string>
     <string name="speak_sample">Minta felolvasása</string>

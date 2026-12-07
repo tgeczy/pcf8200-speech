@@ -9,7 +9,7 @@ import org.junit.Test
 
 class BrailabSettingsTest {
     private fun clamped(voice: String? = null, rate: Int = 50, pitch: Int = 50, volume: Int = 90) =
-        BrailabSettings.clamped(voice, rate, pitch, volume, intonation = true, mirrorImages = false,
+        BrailabSettings.clamped(voice, rate, pitch, volume, intonation = true, furcsa = false, sound = 0,
                                 overrideVoice = true, everyLanguage = true)
 
     @Test fun theDefaults() {
@@ -19,7 +19,8 @@ class BrailabSettingsTest {
         assertEquals(50, s.pitch)
         assertEquals(90, s.volume)
         assertTrue(s.intonation)
-        assertFalse(s.mirrorImages)
+        assertFalse(s.furcsa)
+        assertEquals(0, s.sound)
         assertTrue(s.overrideVoice)
         assertTrue(s.everyLanguage)
         // nothing stored is the defaults
@@ -49,10 +50,14 @@ class BrailabSettingsTest {
     }
 
     @Test fun theSwitchesPassThrough() {
-        val s = BrailabSettings.clamped("brailab:pc", 50, 50, 90, intonation = false, mirrorImages = true,
+        val s = BrailabSettings.clamped("brailab:pc", 50, 50, 90, intonation = false, furcsa = true, sound = 2,
                                         overrideVoice = false, everyLanguage = false)
         assertFalse(s.intonation)
-        assertTrue(s.mirrorImages)
+        assertTrue(s.furcsa)
+        assertEquals(2, s.sound)
+        // a stored sound off its scale is held to it
+        assertEquals(2, BrailabSettings.clamped(null, 50, 50, 90, true, false, 9, true, true).sound)
+        assertEquals(0, BrailabSettings.clamped(null, 50, 50, 90, true, false, -3, true, true).sound)
         assertFalse(s.overrideVoice)
         assertFalse(s.everyLanguage)
     }

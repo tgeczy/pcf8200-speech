@@ -9,9 +9,10 @@ settings, TalkBack and every other app speak through it.
 The list comes from the native voice table at run time (`src/voices/csrc/brailab_voices.h`); the app keeps no copy
 of it.
 
-- **BraiLab PC (PCF8200 emulation)**, and its furcsa, bright, and bright furcsa rows: always there. The BraiLab PC's
-  own DOS program, `TALKHUN0.COM`, runs on an emulated 8086 and speaks through a model of its speech chip, the
-  Philips PCF8200.
+- **BraiLab PC (PCF8200 emulation)**: always there. The BraiLab PC's own DOS program, `TALKHUN0.COM`, runs on an
+  emulated 8086 and speaks through a model of its speech chip, the Philips PCF8200. The table also has this voice's
+  furcsa, bright, and bright furcsa rows; the app does not list those as voices. They are two settings of this voice
+  (below), and a voice name or id of one of those rows, stored by an earlier copy of the app, is taken as this voice.
 - **BraiLab (software reconstruction)**: there only when the APK carries its plug-in (see below). A copy without it
   does not list this voice.
 
@@ -72,7 +73,11 @@ The interface is in English and Hungarian.
 - **Speak text of every language** (on): see below.
 - **Rate, pitch, volume**: 0 to 100; 50, 50 and 90 are the defaults, the same scales as the NVDA add-on. The rate
   and pitch an app asks for are applied on top.
-- **Intonation** (on) and **Bright voice: mirror images (experimental)** (off; it acts on the bright voices only).
+- **Intonation** (on).
+- **Furcsa (weird voice)** (off) and **Sound**: Original (10 kHz), Bright (48 kHz), or Bright with mirror images
+  (48 kHz, experimental). Both belong to the BraiLab PC voice. With the reconstruction chosen they are shown switched
+  off and cannot be changed, and what was set comes back with the BraiLab PC voice. They follow the voice that
+  speaks: a request spoken by the reconstruction never gets them.
 - **Speak a sample** and **Stop**: a Hungarian sentence through the engine itself, with the current settings.
 - **Open text-to-speech settings**, and **About and licences**.
 
@@ -113,12 +118,14 @@ A debug build's settings screen takes these extras on a fresh start. A release b
 
 ```
 adb shell am start -n com.brailab.tts/.SettingsActivity --ez autospeak true [--es text "..."]
-adb shell am start -n com.brailab.tts/.SettingsActivity --es setvoice brailab:pc-bright
+adb shell am start -n com.brailab.tts/.SettingsActivity --es setvoice brailab:tts
+adb shell am start -n com.brailab.tts/.SettingsActivity --ez setfurcsa true --ei setsound 1
 adb shell am start -n com.brailab.tts/.SettingsActivity --ez ttstest true [--es text "..."] [--es lang en-US] \
     [--ef rate 2.0] [--ef pitch 1.0] [--ez aloud true]
 adb shell am start -n com.brailab.tts/.SettingsActivity --ez ttstest true --ei stop 1500
 ```
 
-`autospeak` speaks the sample without navigating to its button. `setvoice` chooses a voice by its id. `ttstest`
+`autospeak` speaks the sample without navigating to its button. `setvoice` chooses a voice by its id; `setfurcsa` and `setsound` (0 original, 1 bright, 2 bright with mirror
+images) set the two options. `ttstest`
 drives the TTS service through Android's own client, writing `files/tts-test.wav`, or with `stop` speaks, stops
 after that many milliseconds and speaks again; the results are in `logcat -s BrailabSelfTest BrailabTts`.

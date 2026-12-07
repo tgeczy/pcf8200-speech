@@ -36,8 +36,16 @@
     <string name="options_heading">Voice options</string>
     <string name="intonation">Intonation</string>
     <string name="intonation_help">Off, each clause is held at the pitch it starts on.</string>
-    <string name="mirror_images">Bright voice: mirror images (experimental)</string>
-    <string name="mirror_images_help">For the bright voices only. They carry the hiss of the consonants on above 5 kHz; with this on, the vowels\' mirror images are heard up there as well. Experimental, and off by default.</string>
+    <string name="furcsa">Furcsa (weird voice)</string>
+    <string name="furcsa_help">The BraiLab\'s own second voice, as its program makes it.</string>
+    <string name="sound_button">Sound: %1$s</string>
+    <string name="sound_heading">Sound</string>
+    <string name="sound_original">Original (10 kHz)</string>
+    <string name="sound_bright">Bright (48 kHz)</string>
+    <string name="sound_images">Bright with mirror images (48 kHz, experimental)</string>
+    <string name="sound_own">the voice\'s own</string>
+    <string name="sound_help">Original is the chip\'s own sound. Bright carries the hiss of the consonants on above 5 kHz; with mirror images, the vowels\' mirror images are heard up there as well.</string>
+    <string name="options_not_for_voice">Furcsa and the sound belong to the BraiLab PC (PCF8200 emulation) voice. The voice chosen now has neither, so they are switched off here; what you set comes back when you choose that voice again.</string>
 
     <string name="try_heading">Try it</string>
     <string name="speak_sample">Speak a sample</string>

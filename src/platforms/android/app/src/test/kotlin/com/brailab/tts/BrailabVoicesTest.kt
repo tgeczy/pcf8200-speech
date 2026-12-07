@@ -1,5 +1,5 @@
 // BrailabVoices on the JVM: the native table's lines parsed, the names Android knows the voices by, which voice a
-// request gets, and when a say asks for the mirror images.  The native library is never loaded: the lines are
+// request gets, and what a say asks of furcsa and the sound.  The native library is never loaded: the lines are
 // written here in the form cpp/bla_jni.c's nativeVoice prints them ("%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s": id, name,
 // Hungarian name, language, available, furcsa, bright, why), the names as src/voices/csrc/brailab_voices.c has
 // them; the reasons are examples.  MIT.
@@ -89,19 +89,90 @@ class BrailabVoicesTest {
         assertEquals(names.size, names.toSet().size)
     }
 
-    @Test fun onlyVoicesThatCanSpeakAreOffered() {
-        assertEquals(listOf("brailab:pc", "brailab:pc-furcsa", "brailab:pc-bright", "brailab:pc-bright-furcsa"),
-                     BrailabVoices.available(table(tts = false)).map { it.id })
-        assertEquals(5, BrailabVoices.available(table(tts = true)).size)
+    @Test fun onlyThePlainVoicesThatCanSpeakAreOffered() {
+        assertEquals(listOf("brailab:pc"), BrailabVoices.offered(table(tts = false)).map { it.id })
+        assertEquals(listOf("brailab:pc", "brailab:tts"), BrailabVoices.offered(table(tts = true)).map { it.id })
         assertNull(BrailabVoices.byName(table(tts = false), "hu-HU-brailab-tts"))
         assertEquals("brailab:tts", BrailabVoices.byName(table(tts = true), "hu-HU-brailab-tts")?.id)
         assertNull(BrailabVoices.byName(table(true), null))
         assertNull(BrailabVoices.byName(table(true), ""))
         assertNull(BrailabVoices.byName(table(true), "en-us-x-sfg-local"))
+        // no emulated voice at all: its forms are not offered in its place
+        val pluginOnly = table(true).map { if (it.id == "brailab:tts") it else it.copy(available = false) }
+        assertEquals(listOf("brailab:tts"), BrailabVoices.offered(pluginOnly).map { it.id })
+    }
+
+    @Test fun aFormStoredByAnEarlierCopyIsItsPlainVoice() {
+        // an earlier copy of the app listed the furcsa and bright forms as voices: their ids and names still work
+        for (tts in listOf(false, true)) {
+            val rows = table(tts)
+            for (id in listOf("brailab:pc-furcsa", "brailab:pc-bright", "brailab:pc-bright-furcsa")) {
+                assertEquals(id, "brailab:pc", BrailabVoices.forId(rows, id)?.id)
+                assertEquals(id, "brailab:pc", BrailabVoices.byName(rows, BrailabVoices.androidName(id, "hu"))?.id)
+            }
+        }
+        // a form whose plain voice cannot speak stands for nothing
+        val broken = table(true).map { if (it.id == "brailab:pc") it.copy(available = false) else it }
+        assertNull(BrailabVoices.byName(broken, "hu-HU-brailab-pc-bright"))
+        assertEquals("brailab:tts", BrailabVoices.forId(broken, "brailab:pc-bright")?.id)
+    }
+
+    /** What Android's setLanguage needs: the default voice's name must be one of the voices listed, whatever the
+     * settings hold -- else the client takes the language as unsupported and a screen reader is silent. */
+    @Test fun theDefaultVoiceIsAlwaysOneOfTheVoicesListed() {
+        val stored = listOf("brailab:pc", "brailab:pc-furcsa", "brailab:pc-bright", "brailab:pc-bright-furcsa",
+                            "brailab:tts", "", "no such voice", null)
+        for (tts in listOf(false, true)) {
+            val rows = table(tts)
+            val listed = BrailabVoices.offered(rows).map { it.androidName }
+            assertTrue(listed.isNotEmpty())
+            for (id in stored) {
+                val default = BrailabVoices.forId(rows, id)
+                assertTrue("$id, tts=$tts", default != null && default.androidName in listed)
+                // every name the service lists is a valid name, and loads
+                for (name in listed) assertEquals(name, BrailabVoices.byName(rows, name)?.androidName)
+                for (override in listOf(true, false))
+                    for (asked in listed + listOf(null, "", "hu-HU-brailab-pc-bright", "en-US-language")) {
+                        val voice = BrailabVoices.choose(rows, id, override, asked)
+                        assertTrue("$id $override $asked", voice != null && voice.androidName in listed)
+                    }
+            }
+        }
+    }
+
+    @Test fun furcsaAndTheSoundAreSettingsOfAVoiceThatHasSuchForms() {
+        val rows = table(tts = true)
+        val pc = rows[0]
+        val tts = rows[4]
+        assertTrue(BrailabVoices.takesFurcsa(rows, pc))
+        assertTrue(BrailabVoices.takesSound(rows, pc))
+        assertFalse(BrailabVoices.takesFurcsa(rows, tts))
+        assertFalse(BrailabVoices.takesSound(rows, tts))
+        assertFalse(BrailabVoices.takesFurcsa(rows, null))
+        assertFalse(BrailabVoices.takesSound(rows, null))
+        // what the native side is asked: the settings on the BraiLab PC, nothing on the reconstruction
+        assertTrue(BrailabVoices.furcsa(rows, pc, true))
+        assertFalse(BrailabVoices.furcsa(rows, pc, false))
+        assertFalse(BrailabVoices.furcsa(rows, tts, true))
+        assertEquals(listOf(0, 1, 2), listOf(0, 1, 2).map { BrailabVoices.bright(rows, pc, it) })
+        assertEquals(listOf(0, 0, 0), listOf(0, 1, 2).map { BrailabVoices.bright(rows, tts, it) })
+        assertEquals(2, BrailabVoices.bright(rows, pc, 7))          // a stored value off its scale
+        assertEquals(0, BrailabVoices.bright(rows, pc, -1))
+        // The options follow the voice that SPEAKS, not the one chosen: the reconstruction chosen, the override
+        // off, an app asking for the BraiLab PC by name -- that say takes the settings; one for the
+        // reconstruction never does.
+        val asked = BrailabVoices.choose(rows, "brailab:tts", false, "hu-HU-brailab-pc")!!
+        assertEquals("brailab:pc", asked.id)
+        assertTrue(BrailabVoices.furcsa(rows, asked, true))
+        assertEquals(1, BrailabVoices.bright(rows, asked, 1))
+        val own = BrailabVoices.choose(rows, "brailab:tts", true, "hu-HU-brailab-pc")!!
+        assertEquals("brailab:tts", own.id)
+        assertFalse(BrailabVoices.furcsa(rows, own, true))
+        assertEquals(0, BrailabVoices.bright(rows, own, 2))
     }
 
     @Test fun theChosenVoiceOrTheFirstThatCanSpeak() {
-        assertEquals("brailab:pc-bright", BrailabVoices.forId(table(false), "brailab:pc-bright")?.id)
+        assertEquals("brailab:pc", BrailabVoices.forId(table(false), "brailab:pc-bright")?.id)
         // the reconstruction chosen in a build with it, then the app replaced by one without: the BraiLab PC
         assertEquals("brailab:pc", BrailabVoices.forId(table(false), "brailab:tts")?.id)
         assertEquals("brailab:tts", BrailabVoices.forId(table(true), "brailab:tts")?.id)
@@ -114,27 +185,16 @@ class BrailabVoicesTest {
     }
 
     @Test fun theSettingsVoiceWinsWhileTheOverrideIsOn() {
-        val rows = table(tts = false)
-        assertEquals("brailab:pc-furcsa",
-                     BrailabVoices.choose(rows, "brailab:pc-furcsa", true, "hu-HU-brailab-pc-bright")?.id)
-        // off: the request's voice when it names one that can speak, else the settings'
-        assertEquals("brailab:pc-bright",
-                     BrailabVoices.choose(rows, "brailab:pc-furcsa", false, "hu-HU-brailab-pc-bright")?.id)
-        assertEquals("brailab:pc-furcsa", BrailabVoices.choose(rows, "brailab:pc-furcsa", false, null)?.id)
-        assertEquals("brailab:pc-furcsa", BrailabVoices.choose(rows, "brailab:pc-furcsa", false, "")?.id)
-        assertEquals("brailab:pc-furcsa",
-                     BrailabVoices.choose(rows, "brailab:pc-furcsa", false, "hu-HU-brailab-tts")?.id)
-        assertEquals("brailab:pc-furcsa", BrailabVoices.choose(rows, "brailab:pc-furcsa", false, "en-US-language")?.id)
-        assertNull(BrailabVoices.choose(emptyList(), "brailab:pc", false, "hu-HU-brailab-pc"))
-    }
-
-    @Test fun mirrorImagesOnlyOnABrightRow() {
         val rows = table(tts = true)
-        for (row in rows) {
-            assertEquals(row.id, 0, BrailabVoices.brightMode(row, mirrorImages = false))
-            assertEquals(row.id, if (row.bright) 2 else 0, BrailabVoices.brightMode(row, mirrorImages = true))
-        }
-        assertEquals(listOf(0, 0, 2, 2, 0), rows.map { BrailabVoices.brightMode(it, true) })
+        assertEquals("brailab:tts", BrailabVoices.choose(rows, "brailab:tts", true, "hu-HU-brailab-pc")?.id)
+        // off: the request's voice when it names one that can speak, else the settings'
+        assertEquals("brailab:pc", BrailabVoices.choose(rows, "brailab:tts", false, "hu-HU-brailab-pc")?.id)
+        assertEquals("brailab:tts", BrailabVoices.choose(rows, "brailab:tts", false, null)?.id)
+        assertEquals("brailab:tts", BrailabVoices.choose(rows, "brailab:tts", false, "")?.id)
+        assertEquals("brailab:tts", BrailabVoices.choose(rows, "brailab:tts", false, "en-US-language")?.id)
+        // the reconstruction asked for by name in a build without it: the settings' voice
+        assertEquals("brailab:pc", BrailabVoices.choose(table(false), "brailab:pc", false, "hu-HU-brailab-tts")?.id)
+        assertNull(BrailabVoices.choose(emptyList(), "brailab:pc", false, "hu-HU-brailab-pc"))
     }
 
     @Test fun theLabelFollowsTheInterfaceLanguage() {

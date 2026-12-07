@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -30,6 +31,10 @@ class SettingsActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var speakButton: Button
     private lateinit var voiceButton: Button
+    private lateinit var furcsaBox: CheckBox
+    private lateinit var soundButton: Button
+    private lateinit var optionsNote: TextView
+    private var refreshing = false     // the furcsa box is being shown as it is, not changed by a person
     private var speaking = false
     // The test hooks below: a debug build's, on a fresh start only -- the screen is exported, so any app could send
     // them, and a rebuild gets its intent again (TestHooks.kt)
@@ -64,12 +69,24 @@ class SettingsActivity : Activity() {
         val fresh = savedInstanceState == null &&
             (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
         hooks = TestHooks.on(debuggable, fresh)
-        // Test hook: `--es setvoice <id>` chooses the voice ("brailab:pc-bright"; "" forgets the choice), as the
+        // Test hook: `--es setvoice <id>` chooses the voice ("brailab:tts"; "" forgets the choice), as the
         // Voice button would.
         intent?.takeIf { hooks && it.hasExtra("setvoice") }?.getStringExtra("setvoice")?.let { id ->
             val p = BrailabSettings.prefs(this).edit()
             (if (id.isEmpty()) p.remove(BrailabSettings.VOICE) else p.putString(BrailabSettings.VOICE, id)).commit()
             Log.i(TAG, "voice set by the test hook: $id")
+            refreshVoice()
+        }
+        // Test hooks: `--ez setfurcsa true|false` and `--ei setsound 0|1|2`, as the furcsa box and the Sound
+        // button would.
+        if (hooks && intent?.hasExtra("setfurcsa") == true) {
+            BrailabSettings.prefs(this).edit()
+                .putBoolean(BrailabSettings.FURCSA, intent.getBooleanExtra("setfurcsa", false)).commit()
+            refreshVoice()
+        }
+        if (hooks && intent?.hasExtra("setsound") == true) {
+            BrailabSettings.prefs(this).edit()
+                .putInt(BrailabSettings.SOUND, intent.getIntExtra("setsound", BrailabVoices.SOUND_ORIGINAL)).commit()
             refreshVoice()
         }
         // Test hook: `am start -n com.brailab.tts/.SettingsActivity --ez autospeak true [--es text "..."]` speaks
@@ -161,10 +178,17 @@ class SettingsActivity : Activity() {
         root.addView(ui.heading(getString(R.string.options_heading)))
         ui.checkBox(root, getString(R.string.intonation), s.intonation) { put(BrailabSettings.INTONATION, it) }
         root.addView(ui.body(getString(R.string.intonation_help)))
-        ui.checkBox(root, getString(R.string.mirror_images), s.mirrorImages) {
-            put(BrailabSettings.MIRROR_IMAGES, it)
+        // Furcsa and the sound are the BraiLab PC's: with a voice that has neither (the reconstruction) they are
+        // shown switched off and cannot be changed, and what was set stays stored (refreshOptions).
+        furcsaBox = ui.checkBox(root, getString(R.string.furcsa), s.furcsa) {
+            if (!refreshing) put(BrailabSettings.FURCSA, it)
         }
-        root.addView(ui.body(getString(R.string.mirror_images_help)))
+        root.addView(ui.body(getString(R.string.furcsa_help)))
+        soundButton = Button(this).apply { setOnClickListener { pickSound() } }
+        root.addView(soundButton)
+        root.addView(ui.body(getString(R.string.sound_help)))
+        optionsNote = ui.body("")
+        root.addView(optionsNote)
 
         // ---- the sample ----
         root.addView(ui.heading(getString(R.string.try_heading)))
@@ -204,9 +228,11 @@ class SettingsActivity : Activity() {
             voiceButton.text = getString(R.string.voice_loading)
             voiceButton.isEnabled = false
             speakButton.isEnabled = false
+            refreshOptions(emptyList(), null)
             return
         }
         val current = BrailabVoices.forId(rows, BrailabSettings.snapshot(this).voice)
+        refreshOptions(rows, current)
         if (current == null) {
             // why: the first voice's own reason, or why the native side did not open at all
             val why = rows.firstOrNull { it.why.isNotEmpty() }?.why ?: BrailabEngine.problem()
@@ -225,10 +251,44 @@ class SettingsActivity : Activity() {
         speakButton.isEnabled = !speaking
     }
 
+    private fun soundLabel(sound: Int): String = getString(when (sound) {
+        BrailabVoices.SOUND_BRIGHT -> R.string.sound_bright
+        BrailabVoices.SOUND_IMAGES -> R.string.sound_images
+        else -> R.string.sound_original
+    })
+
+    /** The furcsa box and the Sound button as the chosen voice has them: for a voice with no such forms both are
+     * switched off and say so; the stored values are left as they are, for when the BraiLab PC is chosen again. */
+    private fun refreshOptions(rows: List<VoiceRow>, current: VoiceRow?) {
+        val s = BrailabSettings.snapshot(this)
+        val furcsa = BrailabVoices.takesFurcsa(rows, current)
+        val sound = BrailabVoices.takesSound(rows, current)
+        refreshing = true
+        furcsaBox.isEnabled = furcsa
+        furcsaBox.isChecked = furcsa && s.furcsa
+        refreshing = false
+        soundButton.isEnabled = sound
+        soundButton.text = getString(R.string.sound_button,
+                                     if (sound) soundLabel(s.sound) else getString(R.string.sound_own))
+        optionsNote.text = if (current != null && !(furcsa && sound)) getString(R.string.options_not_for_voice) else ""
+        optionsNote.visibility = if (optionsNote.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun pickSound() {
+        val sounds = listOf(BrailabVoices.SOUND_ORIGINAL, BrailabVoices.SOUND_BRIGHT, BrailabVoices.SOUND_IMAGES)
+        AlertDialog.Builder(this).setTitle(getString(R.string.sound_heading))
+            .setSingleChoiceItems(sounds.map { soundLabel(it) }.toTypedArray(),
+                                  sounds.indexOf(BrailabSettings.snapshot(this).sound)) { dialog, which ->
+                dialog.dismiss()
+                BrailabSettings.prefs(this).edit().putInt(BrailabSettings.SOUND, sounds[which]).apply()
+                refreshVoice()
+            }.setNegativeButton(getString(R.string.cancel), null).show()
+    }
+
     /** The voices that can speak, one to choose: a voice this copy of the app cannot speak with is not listed. */
     private fun pickVoice() {
         val rows = BrailabEngine.peek() ?: return
-        val voices = BrailabVoices.available(rows)
+        val voices = BrailabVoices.offered(rows)
         if (voices.isEmpty()) return
         val current = BrailabVoices.forId(rows, BrailabSettings.snapshot(this).voice)
         AlertDialog.Builder(this).setTitle(getString(R.string.voice_heading))

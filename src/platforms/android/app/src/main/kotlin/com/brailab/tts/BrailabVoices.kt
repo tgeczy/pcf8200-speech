@@ -1,7 +1,15 @@
 // The voice table as the app sees it: each row of the native table (BrailabNative.nativeVoice's tab-separated line)
-// parsed, the name Android knows it by, and the choices made from the rows -- which voice a request gets, and what
-// "bright" a say is asked for.  Nothing here touches Android or the native library: the rows come in as strings,
-// so the JVM tests (src/test) run it as it is.  MIT.
+// parsed, the name Android knows it by, and the choices made from the rows -- which voices are offered, which voice
+// a request gets, and what furcsa and "bright" a say is asked for.
+//
+// The native table lists the BraiLab PC four times: plain, furcsa, bright, and both.  Here only the plain voices
+// are VOICES (the BraiLab PC and, where the build has it, the software reconstruction); furcsa and the sound are
+// SETTINGS of the app, handed to the native side on top of the plain row, and only for a voice that has such
+// forms.  One function, offered(), is what Android is told everywhere: the voice list, a name's validity, the
+// default voice for a language, the picker.
+//
+// Nothing here touches Android or the native library: the rows come in as strings, so the JVM tests (src/test) run
+// it as it is.  MIT.
 package com.brailab.tts
 
 /** One row of the native voice table.  `why`: why it is not available ("" when it is). */
@@ -18,9 +26,12 @@ object BrailabVoices {
     /** The voice a new installation speaks with: the BraiLab PC as it was. */
     const val DEFAULT_ID = "brailab:pc"
 
-    /** nativeSay's and nativeSampleRate's `bright`: as the row is; bright with the vowels' mirror images. */
-    const val BRIGHT_AS_ROW = 0
-    const val BRIGHT_IMAGES = 2
+    /** The sound setting, which is nativeSay's and nativeSampleRate's `bright` on a plain row: the chip's own
+     * 10 kHz; bright, 48 kHz with the hiss carried on above 5 kHz; bright with the vowels' mirror images
+     * (experimental). */
+    const val SOUND_ORIGINAL = 0
+    const val SOUND_BRIGHT = 1
+    const val SOUND_IMAGES = 2
 
     /**
      * Row `index` from nativeVoice's line: "id\tEnglish name\tHungarian name\tlanguage\tavailable\tfurcsa\tbright\twhy".
@@ -60,17 +71,49 @@ object BrailabVoices {
         return localeTag(lang) + "-" + tail
     }
 
-    /** The rows Android is offered and a person can choose: the ones that can speak. */
-    fun available(rows: List<VoiceRow>): List<VoiceRow> = rows.filter { it.available }
+    /** A row that is another voice's furcsa or bright form: a setting here, never a voice of its own. */
+    fun isVariant(row: VoiceRow): Boolean = row.furcsa || row.bright
 
-    /** The available voice of that Android name; null when there is none (a name from another engine, or the
+    /** The voices Android is offered and a person can choose: the plain ones that can speak. */
+    fun offered(rows: List<VoiceRow>): List<VoiceRow> = rows.filter { it.available && !isVariant(it) }
+
+    /** The forms of `voice` in the table: the rows named after it ("brailab:pc-bright" after "brailab:pc"). */
+    private fun forms(rows: List<VoiceRow>, voice: VoiceRow): List<VoiceRow> =
+        rows.filter { isVariant(it) && it.id.startsWith(voice.id + "-") }
+
+    /** The offered voice a row stands for: itself, or for a furcsa or bright form the plain voice it is a form of
+     * (an id or a name stored by an earlier copy of the app, which listed the forms as voices). */
+    private fun plain(rows: List<VoiceRow>, row: VoiceRow?): VoiceRow? {
+        if (row == null) return null
+        val voices = offered(rows)
+        return voices.firstOrNull { it.id == row.id }
+            ?: if (isVariant(row)) voices.filter { row.id.startsWith(it.id + "-") }.maxByOrNull { it.id.length }
+               else null
+    }
+
+    /** Whether the furcsa setting, and the sound setting, mean anything for this voice: it has such a form. */
+    fun takesFurcsa(rows: List<VoiceRow>, voice: VoiceRow?): Boolean =
+        voice != null && forms(rows, voice).any { it.furcsa }
+
+    fun takesSound(rows: List<VoiceRow>, voice: VoiceRow?): Boolean =
+        voice != null && forms(rows, voice).any { it.bright }
+
+    /** What a say with this voice asks of the native side: furcsa only where the voice has that form and the
+     * setting is on; the sound setting only where the voice has a bright form, else the voice's own sound. */
+    fun furcsa(rows: List<VoiceRow>, voice: VoiceRow, furcsaSetting: Boolean): Boolean =
+        furcsaSetting && takesFurcsa(rows, voice)
+
+    fun bright(rows: List<VoiceRow>, voice: VoiceRow, soundSetting: Int): Int =
+        if (takesSound(rows, voice)) soundSetting.coerceIn(SOUND_ORIGINAL, SOUND_IMAGES) else SOUND_ORIGINAL
+
+    /** The offered voice of that Android name; null when there is none (a name from another engine, or the
      * reconstruction's in a build without it). */
     fun byName(rows: List<VoiceRow>, name: String?): VoiceRow? =
-        if (name.isNullOrEmpty()) null else available(rows).firstOrNull { it.androidName == name }
+        if (name.isNullOrEmpty()) null else plain(rows, rows.firstOrNull { it.androidName == name })
 
     /** The chosen voice when it can speak; otherwise the first that can; null when none can. */
     fun forId(rows: List<VoiceRow>, id: String?): VoiceRow? =
-        available(rows).let { v -> v.firstOrNull { it.id == id } ?: v.firstOrNull() }
+        plain(rows, rows.firstOrNull { it.id == id }) ?: offered(rows).firstOrNull()
 
     /**
      * The voice a request is spoken with.  `override` ("Use this voice in every app"): the one chosen in the app's
@@ -79,8 +122,4 @@ object BrailabVoices {
      */
     fun choose(rows: List<VoiceRow>, chosenId: String?, override: Boolean, requestName: String?): VoiceRow? =
         if (override) forId(rows, chosenId) else byName(rows, requestName) ?: forId(rows, chosenId)
-
-    /** What a say on this row asks of "bright": the mirror images only on a bright row with the setting on. */
-    fun brightMode(row: VoiceRow, mirrorImages: Boolean): Int =
-        if (row.bright && mirrorImages) BRIGHT_IMAGES else BRIGHT_AS_ROW
 }

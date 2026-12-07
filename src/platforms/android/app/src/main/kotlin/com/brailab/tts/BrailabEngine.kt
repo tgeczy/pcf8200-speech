@@ -118,7 +118,7 @@ object BrailabEngine {
     fun rows(ctx: Context): List<VoiceRow> { open(ctx); return table.orEmpty() }
 
     /** The voices that can speak, the ones Android is offered; opens the native side. */
-    fun voices(ctx: Context): List<VoiceRow> = BrailabVoices.available(rows(ctx))
+    fun voices(ctx: Context): List<VoiceRow> = BrailabVoices.offered(rows(ctx))
 
     /** The table if the native side is open already, else null: for the UI thread, which must not wait for it. */
     fun peek(): List<VoiceRow>? = table
@@ -140,7 +140,7 @@ object BrailabEngine {
 
     /** The sample rate a say on this voice with these settings comes at; 0 when the voice cannot speak. */
     fun sampleRate(voice: VoiceRow, s: BrailabSettings.Snapshot): Int = synchronized(lock) {
-        BrailabNative.nativeSampleRate(voice.index, BrailabVoices.brightMode(voice, s.mirrorImages))
+        BrailabNative.nativeSampleRate(voice.index, BrailabVoices.bright(table.orEmpty(), voice, s.sound))
     }
 
     /**
@@ -150,9 +150,12 @@ object BrailabEngine {
      */
     fun say(voice: VoiceRow, text: String, s: BrailabSettings.Snapshot, requestRate: Int, requestPitch: Int,
             maxBytes: Int, sink: BrailabNative.Sink): Said = synchronized(lock) {
-        // the row is the furcsa voice or it is not: the app has no setting that adds it on top
-        val code = BrailabNative.nativeSay(voice.index, text, s.rate, s.pitch, s.volume, s.intonation, false,
-                                           BrailabVoices.brightMode(voice, s.mirrorImages), requestRate, requestPitch,
+        // furcsa and the sound are the app's settings, on top of the plain row, and only for a voice that has
+        // such forms (BrailabVoices): the reconstruction is said as it is, whatever the settings hold
+        val rows = table.orEmpty()
+        val code = BrailabNative.nativeSay(voice.index, text, s.rate, s.pitch, s.volume, s.intonation,
+                                           BrailabVoices.furcsa(rows, voice, s.furcsa),
+                                           BrailabVoices.bright(rows, voice, s.sound), requestRate, requestPitch,
                                            maxBytes, sink)
         val error = if (code < 0) BrailabNative.nativeError() else ""
         if (code < 0) problem = error

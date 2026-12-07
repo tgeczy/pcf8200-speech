@@ -13,7 +13,8 @@ object BrailabSettings {
     const val PITCH = "pitch"
     const val VOLUME = "volume"
     const val INTONATION = "intonation"
-    const val MIRROR_IMAGES = "mirror_images"    // experimental: a bright voice with the vowels' mirror images
+    const val FURCSA = "furcsa"                  // the weird voice, where the chosen voice has one
+    const val SOUND = "sound"                    // BrailabVoices.SOUND_*: original, bright, bright with mirror images
     const val OVERRIDE_VOICE = "override_voice"  // "Use this voice in every app"
     const val EVERY_LANGUAGE = "every_language"  // "Speak text of every language" (BrailabLanguages.kt)
 
@@ -32,16 +33,18 @@ object BrailabSettings {
     /** Read together once per utterance. */
     data class Snapshot(val voice: String = BrailabVoices.DEFAULT_ID, val rate: Int = DEFAULT_RATE,
                         val pitch: Int = DEFAULT_PITCH, val volume: Int = DEFAULT_VOLUME,
-                        val intonation: Boolean = true, val mirrorImages: Boolean = false,
+                        val intonation: Boolean = true, val furcsa: Boolean = false,
+                        val sound: Int = BrailabVoices.SOUND_ORIGINAL,
                         val overrideVoice: Boolean = true, val everyLanguage: Boolean = true)
 
     /** A snapshot from stored values as they are: each slider held to 0-100, a voice never chosen (or stored
      * empty) the default one.  No Android in it, so the JVM tests run it. */
-    fun clamped(voice: String?, rate: Int, pitch: Int, volume: Int, intonation: Boolean, mirrorImages: Boolean,
-                overrideVoice: Boolean, everyLanguage: Boolean): Snapshot =
+    fun clamped(voice: String?, rate: Int, pitch: Int, volume: Int, intonation: Boolean, furcsa: Boolean,
+                sound: Int, overrideVoice: Boolean, everyLanguage: Boolean): Snapshot =
         Snapshot(voice?.trim().orEmpty().ifEmpty { BrailabVoices.DEFAULT_ID },
                  rate.coerceIn(0, MAX), pitch.coerceIn(0, MAX), volume.coerceIn(0, MAX),
-                 intonation, mirrorImages, overrideVoice, everyLanguage)
+                 intonation, furcsa, sound.coerceIn(BrailabVoices.SOUND_ORIGINAL, BrailabVoices.SOUND_IMAGES),
+                 overrideVoice, everyLanguage)
 
     fun snapshot(ctx: Context): Snapshot {
         val p = prefs(ctx)
@@ -51,7 +54,8 @@ object BrailabSettings {
             try { p.getBoolean(key, default) } catch (e: ClassCastException) { default }
         val voice = try { p.getString(VOICE, null) } catch (e: ClassCastException) { null }
         return clamped(voice, int(RATE, DEFAULT_RATE), int(PITCH, DEFAULT_PITCH), int(VOLUME, DEFAULT_VOLUME),
-                       flag(INTONATION, true), flag(MIRROR_IMAGES, false), flag(OVERRIDE_VOICE, true),
+                       flag(INTONATION, true), flag(FURCSA, false), int(SOUND, BrailabVoices.SOUND_ORIGINAL),
+                       flag(OVERRIDE_VOICE, true),
                        flag(EVERY_LANGUAGE, true))
     }
 }
