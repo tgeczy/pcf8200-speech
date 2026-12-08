@@ -170,6 +170,66 @@ def source_amps(prev_amp, prev_noise, cur_amp, cur_noise, frac):
             fade(prev_amp if prev_noise else 0.0, cur_amp if cur_noise else 0.0, frac))
 
 
+#: ---- the hold ---------------------------------------------------------------
+#: [measured, then ear]  A frame's formants glide in a straight line across that
+#: frame.  On the chip a standard frame is never shorter than 8.8 ms; a caller's
+#: time scale can squeeze it to 4.5.  Then a formant that crosses 1500 Hz while its
+#: bandwidth falls from 3000 to 250 Hz does so inside 5 or 6 ms, and the filters
+#: ring: each is y = x + b1*y1 + b2*y2, with a gain at low frequencies that moves
+#: with the formant while the filter's memory still holds the signal at the old
+#: gain, and the bandwidth's straight line in hertz sends the pole outward fastest
+#: in the frame's last tenth.  What does not fit any more rings out at the new
+#: formant: a crack, about fifteen samples of it, at some rates and not at their
+#: neighbours (it depends on what the memory holds at that instant).  "optional"
+#: cracked at the add-on's rates 75 and 100 and not at 74 or 76.
+#:
+#: The hold lets no formant's frequency or bandwidth move faster than it would
+#: across a standard frame of `samples` samples: each value becomes the mean of the
+#: last W as the frames stated them, W = samples - the standard frame + 1, so a
+#: move takes `samples` samples from first to last.  Where the standard frame is
+#: that long or longer W is one, and nothing at all is done.  One W for a whole
+#: utterance, whatever its frames' own lengths: a window that changed from frame to
+#: frame stepped the tracks where two frames met, and made cracks of its own.
+#: Tried and dropped: keeping the filters' memory at a low-frequency gain of one
+#: (halves the crack, and by ear lays a grain over the voice); widening the
+#: bandwidth during a move, as formant synthesisers with normalised resonators do
+#: (worse here: it moves these filters' gain more).
+HOLD_MAX = 256                #: [design] the longest window, in samples
+
+
+def hold_window(samples, std):
+    """The hold's window for a standard frame of `std` samples: 1 is no hold."""
+    w = int(samples) - int(std) + 1
+    return 1 if w < 1 else HOLD_MAX if w > HOLD_MAX else w
+
+
+class Hold:
+    """One track held: run() takes the next stretch of it and returns each value
+    as the mean of the window's -- the window - 1 before it and itself, summed
+    oldest first, as hold_track() in csrc/pcf8200.c sums them, so the two agree to
+    the last bit.  Before the first value the track stood where it begins.  Any
+    split of a track into stretches gives the same values."""
+
+    def __init__(self, window):
+        self.window = int(window)
+        self.past = None
+
+    def run(self, x):
+        w = self.window
+        x = np.asarray(x, dtype=np.float64)
+        n = len(x)
+        if w <= 1 or n == 0:
+            return x
+        if self.past is None:
+            self.past = np.full(w - 1, x[0])
+        both = np.concatenate((self.past, x))
+        total = both[0:n].copy()
+        for k in range(1, w):
+            total += both[k:k + n]
+        self.past = both[n:]
+        return total / w
+
+
 def make_core(nf, **kw):
     """A Core: in C if the native library is here, otherwise this module's.  The
     PCF8200_BACKEND environment variable forces one: python, or native."""

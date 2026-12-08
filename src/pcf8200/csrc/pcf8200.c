@@ -247,6 +247,7 @@ void pcf8200_tracker_init(pcf8200_tracker *t, const pcf8200_params *p, int femal
      * would overflow it, was undefined behaviour (#43).  Kept within 1/1000 to 1000. */
     t->time_scale = !isfinite(time_scale) || time_scale <= 0.0 ? 1.0
                   : time_scale < 1e-3 ? 1e-3 : time_scale > 1e3 ? 1e3 : time_scale;
+    t->hold_window = 1;
     pcf8200_tracker_pitch(t, pitch_byte);
 }
 
@@ -267,9 +268,9 @@ static int field_fd(const uint8_t *f)
     return (((f[2] >> 7) & 1) << 1) | ((f[3] >> 7) & 1);
 }
 
-int pcf8200_tracker_length(const pcf8200_tracker *t, const uint8_t *f)
+/* A frame of `mult` standard frames, in samples. */
+static int frame_samples(const pcf8200_tracker *t, int mult)
 {
-    const int mult = PCF8200_FD_MULT[field_fd(f)];
     int n;
     if (t->honour_fs) {
         int std = (int)rint(PCF8200_FS_MS[t->fs] * 0.001 * t->rate * t->time_scale);
@@ -280,6 +281,38 @@ int pcf8200_tracker_length(const pcf8200_tracker *t, const uint8_t *f)
     }
     n = (int)rint(STD_SAMPLES * mult * t->time_scale);
     return n < MIN_SAMPLES ? MIN_SAMPLES : n;
+}
+
+int pcf8200_tracker_length(const pcf8200_tracker *t, const uint8_t *f)
+{
+    return frame_samples(t, PCF8200_FD_MULT[field_fd(f)]);
+}
+
+void pcf8200_tracker_hold(pcf8200_tracker *t, int samples)
+{
+    const int w = samples - frame_samples(t, 1) + 1;
+    t->hold_window = w < 1 ? 1 : w > PCF8200_HOLD_MAX ? PCF8200_HOLD_MAX : w;
+    t->hold_at = 0;
+    t->hold_primed = 0;
+}
+
+/* One track of a frame, held: each value becomes the mean of the window's -- the w - 1 before it,
+ * kept in `past` with the oldest at `at`, and itself -- summed oldest first, as hold() in
+ * pcf8200_core.py sums them.  `past` then holds the frame's own last values. */
+static void hold_track(double *x, int n, double *past, int at, int w)
+{
+    const int m = w - 1;
+    int s, k;
+    for (s = 0; s < n; s++) {
+        const double raw = x[s];
+        double sum = past[at];
+        for (k = 1; k < m; k++)
+            sum += past[at + k < m ? at + k : at + k - m];
+        sum += raw;
+        x[s] = sum / w;
+        past[at] = raw;
+        at = at + 1 < m ? at + 1 : 0;
+    }
 }
 
 /* One source's amplitude across a frame: fade() in pcf8200_core.py. */
@@ -345,6 +378,24 @@ int pcf8200_tracker_frame(pcf8200_tracker *t, const uint8_t *f, double *voice_am
             fc[i * stride + s] = t->prev_fc[i] + (cur_fc[i] - t->prev_fc[i]) * frac;
             bw[i * stride + s] = t->prev_bw[i] + (cur_bw[i] - t->prev_bw[i]) * frac;
         }
+    }
+    if (t->hold_window > 1) {
+        const int m = t->hold_window - 1;
+        if (!t->hold_primed) {
+            /* before the first frame the formants stood where it begins */
+            for (i = 0; i < nf; i++)
+                for (s = 0; s < m; s++) {
+                    t->hold_fc[i][s] = fc[i * stride];
+                    t->hold_bw[i][s] = bw[i * stride];
+                }
+            t->hold_at = 0;
+            t->hold_primed = 1;
+        }
+        for (i = 0; i < nf; i++) {
+            hold_track(fc + i * stride, n, t->hold_fc[i], t->hold_at, t->hold_window);
+            hold_track(bw + i * stride, n, t->hold_bw[i], t->hold_at, t->hold_window);
+        }
+        t->hold_at = (t->hold_at + n) % m;
     }
 
     t->pitch = target;

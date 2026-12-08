@@ -19,7 +19,7 @@ import numpy as np
 from . import protocol as P
 from . import tables as T
 from .chip import render, RATE, TILT_HZ, LOWPASS_HZ
-from .pcf8200_core import source_amps
+from .pcf8200_core import source_amps, Hold, hold_window
 
 STD = int(round(0.0128 * RATE))          # standard frame = 128 samples at 10 kHz
 
@@ -43,6 +43,12 @@ class PCF8200:
         #: continuous, for callers that want a rate slider rather than a choice
         #: of four.  1.0 is exactly what the FS bits asked for.
         self.time_scale = 1.0
+        #: The hold, in samples; 0 (the chip itself) is none.  With a time scale that
+        #: squeezes frames below what the chip can do, no formant's frequency or
+        #: bandwidth then moves faster than it would across a standard frame of this
+        #: many samples (core.Hold has the why).  The window is set by the standard
+        #: frame in force at the stream's first frame, and kept.
+        self.hold = 0
         self._seq = []                   # ('pitch',b) / ('frame',bytes5) / ('ctrl',bytes2)
 
     def _std_samples(self, fs):
@@ -154,6 +160,7 @@ class PCF8200:
             cur = P.frame_params(d, female=female)
             if prev is None:
                 prev = dict(cur)
+                window = hold_window(self.hold, std)
             n = max(1, int(round(std * P.FD_MULT[d['FD']])))
             pt = pitch + cur['pi'] * P.FD_MULT[d['FD']]     # no floor, no ceiling: see core.CLEAN_FROM_HZ
             frac = (np.arange(n) + 0.5) / n
@@ -173,8 +180,8 @@ class PCF8200:
             return None, None, None, None, None, None, None
         amp = np.concatenate(a_amp); p = np.concatenate(a_p)
         noise = np.concatenate(a_noise)
-        fc = [np.concatenate(a_fc[i]) for i in range(nf)]
-        bw = [np.concatenate(a_bw[i]) for i in range(nf)]
+        fc = [Hold(window).run(np.concatenate(a_fc[i])) for i in range(nf)]
+        bw = [Hold(window).run(np.concatenate(a_bw[i])) for i in range(nf)]
         return fc, bw, amp, p, ~noise, np.concatenate(a_va), np.concatenate(a_na)
 
     def render(self):

@@ -24,6 +24,11 @@
 #define START_PITCH_BYTE 46
 #define OUT_SCALE 20000.0
 #define FADE_SAMPLES 40
+/* The hold (pcf8200.h, pcf8200_tracker_hold): no formant moves faster than it does at the default
+ * rate, whose standard frame is 80 samples (a time scale of 0.625).  At that rate and slower the
+ * voice is to the last bit what it was without it; faster, the filters no longer crack where a
+ * formant is thrown across the band inside a squeezed frame.  chip_synth.py: VOICE_HOLD. */
+#define HOLD_SAMPLES 80
 #define HALF_PI 1.5707963267948966
 
 typedef char bright_block_fits[BRAILAB_VOICE_BRIGHT_BLOCK == PCF8200_BRIGHT_ROOM(BRAILAB_VOICE_BLOCK)
@@ -210,6 +215,7 @@ static int next_clause(brailab_voice *v)
         }
         pcf8200_tracker_init(&v->tracker, &v->params, female, 0, v->flat_pitch, v->time_scale,
                              START_PITCH_BYTE);
+        pcf8200_tracker_hold(&v->tracker, HOLD_SAMPLES);
         pcf8200_init(&v->core, v->tracker.nf, &v->params);
         if (v->is_bright) {
             pcf8200_init(&v->bright->voiced, v->tracker.nf, &v->params);

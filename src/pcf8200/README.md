@@ -51,6 +51,15 @@ on a real BraiLab PC, the two smallest codes move 1.2207 and 2.4414 Hz a frame, 
 and 2.4. `tables.PI_COUNTS` holds the counts and `tables.PI` the hertz. In ordinary
 speech the pitch ends up within about 1 Hz of where 2.3 put it.
 
+Version 2.5 adds a hold, off by default, for callers that speed speech up with
+`time_scale`. The chip's shortest frame is 8.8 ms; a time scale can squeeze a frame to half
+of that, and a formant thrown across the band inside so short a frame makes the filters
+ring: a crack, at some rates and not at their neighbours. With `PCF8200.hold = 80` (in C,
+`pcf8200_tracker_hold(t, 80)`) no formant's frequency or bandwidth moves faster than it
+would across a standard frame of 80 samples. Where the standard frame is that long or
+longer nothing is done, to the last bit. The amplitudes and the pitch are not touched.
+Nothing changes for a caller that does not set it.
+
 ---
 
 ## 1. Drive the chip's command protocol (authentic)

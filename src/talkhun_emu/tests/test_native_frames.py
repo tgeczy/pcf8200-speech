@@ -30,14 +30,18 @@ def _seq(r, n):
 
 @pytest.mark.parametrize("furcsa", [False, True])
 @pytest.mark.parametrize("flat", [False, True])
-@pytest.mark.parametrize("time_scale", [1.0, 0.1, 0.73, 1.6])
-def test_frames_match_the_addon_exactly(furcsa, flat, time_scale):
+@pytest.mark.parametrize("time_scale", [1.0, 0.1, 0.35, 0.5, 0.73, 1.6])
+@pytest.mark.parametrize("hold", [chip_synth.VOICE_HOLD, 0])
+def test_frames_match_the_addon_exactly(furcsa, flat, time_scale, hold):
+    """With the voice's hold (which is a hold below a time scale of 0.625: there the formants' tracks are
+    means over a window) and with none."""
     for seed in range(30):
         seq = _seq(random.Random(seed), 60)
         amp, p, noise, fc, bw, nf, n = chip_synth._render_prep(
-            seq, time_scale=time_scale, flat_pitch=flat, furcsa_override=furcsa)
+            seq, time_scale=time_scale, flat_pitch=flat, furcsa_override=furcsa, hold=hold)
         t = native.NativeTracker(female=furcsa, honour_fs=False, flat_pitch=flat,
                                  time_scale=time_scale)
+        t.hold(hold)
         got = []
         for kind, val in seq:
             if kind == "pitch":

@@ -91,6 +91,8 @@ def load():
         lib.pcf8200_tracker_pitch.restype = None
         lib.pcf8200_tracker_speed.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.pcf8200_tracker_speed.restype = None
+        lib.pcf8200_tracker_hold.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.pcf8200_tracker_hold.restype = None
         lib.pcf8200_tracker_length.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
         lib.pcf8200_tracker_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, _c_double_p,
                                               _c_double_p, _c_double_p, _c_double_p, _c_double_p,
@@ -132,6 +134,12 @@ class NativeTracker:
 
     def speed(self, fs):
         self.lib.pcf8200_tracker_speed(self._state, fs)
+
+    def hold(self, samples):
+        """No formant moves faster than across a standard frame of `samples` samples
+        (csrc/pcf8200.h, pcf8200_tracker_hold); 0 is the chip itself.  The window is set
+        by the speed and time scale in force at this call."""
+        self.lib.pcf8200_tracker_hold(self._state, int(samples))
 
     def frame(self, data):
         """(voice_amp, pitch, noise_amp, fc, bw) for one 5-byte frame."""

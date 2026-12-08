@@ -18,6 +18,7 @@
 #define PCF8200_MAX_FORMANTS 5
 #define PCF8200_HIGHPASS_POLES 3
 #define PCF8200_NOISE_POLES 3
+#define PCF8200_HOLD_MAX 256    /* the longest window of pcf8200_tracker_hold, in samples */
 
 /* All doubles, in this order: the Python side and pcf8200_defaults.h both write
  * this as one flat array. */
@@ -66,6 +67,11 @@ typedef struct {
     int have_prev;
     int prev_noise;         /* the frame before was hiss */
     double prev_amp, prev_fc[PCF8200_MAX_FORMANTS], prev_bw[PCF8200_MAX_FORMANTS];
+    /* the hold (pcf8200_tracker_hold): the window, 1 when off, and the formants' last window - 1
+     * values as the frames stated them, oldest at hold_at */
+    int hold_window, hold_at, hold_primed;
+    double hold_fc[PCF8200_MAX_FORMANTS][PCF8200_HOLD_MAX - 1];
+    double hold_bw[PCF8200_MAX_FORMANTS][PCF8200_HOLD_MAX - 1];
 } pcf8200_tracker;
 
 /* The largest frame: 17.6 ms at FD x5, in samples at 1:1 time scale. */
@@ -84,6 +90,23 @@ PCF8200_API void pcf8200_tracker_init(pcf8200_tracker *t, const pcf8200_params *
 /* The chip's start-pitch command, and the FS bits of a control write. */
 PCF8200_API void pcf8200_tracker_pitch(pcf8200_tracker *t, int pitch_byte);
 PCF8200_API void pcf8200_tracker_speed(pcf8200_tracker *t, int fs);
+/* The hold: no formant's frequency or bandwidth moves faster than it would across a standard frame
+ * of `samples` samples.  Off (0, as pcf8200_tracker_init leaves it) the tracker is the chip's own:
+ * a frame's formants glide in a straight line across that frame, however short a time scale has
+ * made it.  A time scale squeezes frames below anything the chip can do (its shortest is 8.8 ms),
+ * and a formant that crosses 1500 Hz while its bandwidth falls from 3000 to 250 Hz inside 5 or 6 ms
+ * makes the filters ring: a crack, at some rates and not at their neighbours (tests/test_hold.py
+ * has the measurements).
+ *
+ * On, fc and bw are each the mean of their last W values as the frames stated them, W = samples
+ * less the standard frame's length at the time scale and speed in force now, plus one: so a move
+ * takes `samples` samples from first to last, and where the standard frame is that long or longer
+ * W is one and nothing at all is done.  W is fixed here, for every frame until the next call,
+ * whatever their own lengths (a window that changed with the frame would step the tracks where two
+ * frames meet); call it after pcf8200_tracker_speed.  The amplitudes and the pitch are left as
+ * they are.  samples: 0 to PCF8200_HOLD_MAX + the standard frame - 1; beyond it W is held to
+ * PCF8200_HOLD_MAX. */
+PCF8200_API void pcf8200_tracker_hold(pcf8200_tracker *t, int samples);
 /* How many samples this frame will give. */
 PCF8200_API int pcf8200_tracker_length(const pcf8200_tracker *t, const uint8_t *frame);
 /* Write the frame's parameters and return their length.  voice_amp, noise_amp, pitch: one

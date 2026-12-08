@@ -42,6 +42,13 @@ except ImportError:
 CHIP_RATE = core.RATE                  # internal speech rate (fixed by silicon)
 STD = int(round(0.0128 * CHIP_RATE))   # standard frame = 128 samples
 STEP = STD // 8                        # 16 samples = one of the 8 interp steps
+#: [ear, 2026-12-07]  The voice's hold (core.Hold has the why): no formant moves
+#: faster than it does at the default rate, whose standard frame is 80 samples
+#: (time scale 0.625).  At that rate and slower nothing is done, so the voice
+#: there is to the last bit what it was; faster, the cracks that came and went
+#: with the rate ("optional" at 75 and 100, "intonation" at 74 to 76) are gone,
+#: and with them a cassette-like waver under fast speech.
+VOICE_HOLD = 80
 
 # Winning config, ear-matched to TTS.dll on Hungarian material 2026-08-28
 # (golyó + reggelt both judged "perfect to tts.dll").  See
@@ -218,7 +225,7 @@ def transpose_seq(seq, factor):
 
 
 def _render_prep(seq, ampl_compress=1.0, time_scale=1.0, real=None, pitch_byte=46,
-                 pitch_mode='cumulative', flat_pitch=False, furcsa_override=None):
+                 pitch_mode='cumulative', flat_pitch=False, furcsa_override=None, hold=VOICE_HOLD):
     """Shared cheap front half: per-sample parameter trajectories (pass 1).  The
     expensive per-harmonic excitation is NOT built here -- it is streamed per block
     in _render_blocks, so first-audio stays ~one block even for a long paragraph.
@@ -276,8 +283,10 @@ def _render_prep(seq, ampl_compress=1.0, time_scale=1.0, real=None, pitch_byte=4
     amp = np.concatenate(a_amp)
     p = np.concatenate(a_p)
     noise = np.concatenate(a_noise)
-    fc = [np.concatenate(a_fc[i]) for i in range(nf)]
-    bw = [np.concatenate(a_bw[i]) for i in range(nf)]
+    # the hold: one window for the utterance, from the standard frame at this time scale
+    window = core.hold_window(hold, max(STEP, int(round(STD * 1 * time_scale))))
+    fc = [core.Hold(window).run(np.concatenate(a_fc[i])) for i in range(nf)]
+    bw = [core.Hold(window).run(np.concatenate(a_bw[i])) for i in range(nf)]
     return amp, p, noise, fc, bw, nf, len(amp)
 
 
@@ -321,7 +330,7 @@ def render_chip_fast(seq, out_rate=CHIP_RATE, source='blsaw', a0=False,
                      source_tilt=CHIP_TILT_HZ, lowpass=CHIP_LOWPASS_HZ,
                      highpass=CHIP_HIGHPASS_HZ,
                      flat_pitch=False, furcsa_override=None,
-                     noise_lowpass=CHIP_NOISE_LOWPASS_HZ, **_ignored):
+                     noise_lowpass=CHIP_NOISE_LOWPASS_HZ, hold=VOICE_HOLD, **_ignored):
     """Fast whole-utterance render: per-sample continuous interpolation, no a0,
     band-limited excitation, and the five-formant cascade as ONE manual per-sample
     loop (no scipy.lfilter per-call overhead).  Thin wrapper over _render_prep +
@@ -331,7 +340,7 @@ def render_chip_fast(seq, out_rate=CHIP_RATE, source='blsaw', a0=False,
     amp, p, noise, fc, bw, nf, N = _render_prep(
         seq, ampl_compress=ampl_compress, time_scale=time_scale, real=real,
         pitch_byte=pitch_byte, pitch_mode=pitch_mode, flat_pitch=flat_pitch,
-        furcsa_override=furcsa_override)
+        furcsa_override=furcsa_override, hold=hold)
     if N == 0:
         return np.zeros(0)
     lp_default = bool(lowpass) and abs(lowpass - CHIP_LP_SOS_HZ) < 1e-6
@@ -354,7 +363,7 @@ def render_chip_stream(seq, out_rate=CHIP_RATE, source='blsaw', a0=False,
                        source_tilt=CHIP_TILT_HZ, lowpass=CHIP_LOWPASS_HZ,
                        highpass=CHIP_HIGHPASS_HZ,
                        flat_pitch=False, furcsa_override=None, block=4000,
-                       noise_lowpass=CHIP_NOISE_LOWPASS_HZ, **_ignored):
+                       noise_lowpass=CHIP_NOISE_LOWPASS_HZ, hold=VOICE_HOLD, **_ignored):
     """Generator form of render_chip_fast: yields the SAME samples in order, in
     ~`block`-sample float chunks, AS they are produced -- so the NVDA driver can
     start playing ~block/CHIP_RATE seconds in while the rest still renders, with
@@ -371,7 +380,7 @@ def render_chip_stream(seq, out_rate=CHIP_RATE, source='blsaw', a0=False,
             time_scale=time_scale, real=real, pitch_byte=pitch_byte, pitch_mode=pitch_mode,
             seed=seed, noise_gain=noise_gain, scale=scale, source_tilt=source_tilt,
             lowpass=lowpass, highpass=highpass, flat_pitch=flat_pitch,
-            furcsa_override=furcsa_override, noise_lowpass=noise_lowpass)
+            furcsa_override=furcsa_override, noise_lowpass=noise_lowpass, hold=hold)
         if len(x):
             yield x
         return
@@ -379,7 +388,7 @@ def render_chip_stream(seq, out_rate=CHIP_RATE, source='blsaw', a0=False,
     amp, p, noise, fc, bw, nf, N = _render_prep(
         seq, ampl_compress=ampl_compress, time_scale=time_scale, real=real,
         pitch_byte=pitch_byte, pitch_mode=pitch_mode, flat_pitch=flat_pitch,
-        furcsa_override=furcsa_override)
+        furcsa_override=furcsa_override, hold=hold)
     if N == 0:
         return
     yield from _render_blocks(amp, p, noise, fc, bw, nf, N, noise_gain, source_tilt,
