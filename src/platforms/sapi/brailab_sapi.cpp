@@ -38,9 +38,10 @@
  * begins, so a change in the settings program is heard in the next thing spoken.  The sound is not: it decides the
  * sample rate (10 kHz, or 48 kHz bright), and SAPI is told an engine object's format once and writes every request
  * of that object in it.  So the sound is read once, when SAPI gives the object its voice (SetObjectToken), and the
- * object keeps it -- the format it declares and the samples it writes -- whatever the registry says later; a change
+ * object keeps it -- the format it declares and the samples it writes -- whatever the files say later; a change
  * is heard when a program next chooses the voice.  A voice takes of the three what the table says it takes
- * (blv_takes_...): the reconstruction none.
+ * (blv_takes_...): the reconstruction none.  The settings are in two files, this user's and the machine's
+ * (bls_native.h): nothing of them is in the registry, and this file reads nothing from it.
  *
  * MIT.
  */
@@ -59,14 +60,14 @@
 static HMODULE g_module;
 static long g_objects;
 #ifdef BRAILAB_SAPI_DEV
-/* The development build (build.ps1 -Dev, for the tests): its own class and its own settings key, so it never
- * touches an installed engine; and the tests' must-fail hooks (BRAILAB_SAPI_TEST_BREAK) and log
+/* The development build (build.ps1 -Dev, for the tests): its own class and its own settings folder, so it never
+ * touches an installed engine or its settings; and the tests' must-fail hooks (BRAILAB_SAPI_TEST_BREAK) and log
  * (BRAILAB_SAPI_TEST_LOG). */
 static const CLSID CLSID_BraiLab = {0x03d5069c,0x7e7f,0x4c7a,{0x8b,0x8c,0xd1,0xe4,0x15,0x0e,0xfb,0xce}};
-#define SETTINGS_KEY L"Software\\BraiLab SAPI (development)"
+#define SETTINGS_FOLDER L"BraiLab SAPI (development)"
 #else
 static const CLSID CLSID_BraiLab = {0xeae261d2,0xe743,0x4b70,{0xa4,0xd8,0x8a,0xe5,0xa7,0xf5,0x14,0x19}};
-#define SETTINGS_KEY L"Software\\BraiLab SAPI"
+#define SETTINGS_FOLDER L"BraiLab SAPI"
 #endif
 /* SPDFID_WaveFormatEx, by value: the ONE format GUID SAPI recognises as "the WAVEFORMATEX that follows describes
  * the audio".  A fresh GUID here registers fine and then speaks silence. */
@@ -85,23 +86,33 @@ static const DWORD WRITE_DEADLINE_MS = 120000;
  * written out short of a slice. */
 static const DWORD PAD_MS = 50, SLICE_MS = 40;
 
-/* The diagnostic log -- off unless somebody asks for it: `Diagnostics` (a DWORD, 1) under HKCU or HKLM
- * "Software\BraiLab SAPI", the settings program's "Write a diagnostic log".  It writes measurements only, never a word of anybody's text, to
+/* The diagnostic log -- off unless somebody asks for it: `Diagnostics = 1` in a settings file, the settings
+ * program's "Write a diagnostic log".  It writes measurements only, never a word of anybody's text, to
  * %TEMP%\brailab_sapi.log, and starts the file over at 4 MB. */
 static const DWORD LOG_CAP = 4u * 1024u * 1024u;
 
-/* The key the settings are read from, this person's and then the machine's (bls_native.c).  The development build
- * takes the one BRAILAB_SAPI_SETTINGS_KEY names, so each test has its own and none reads anybody's settings. */
-static const wchar_t *settings_key() {
+/* Where the settings are (bls_native.h): this user's file under %APPDATA% and the machine's under %ProgramData%,
+ * each in the folder "BraiLab SAPI", said to the reader once.  The development build takes the two files a test
+ * names instead (BRAILAB_SAPI_SETTINGS_USER, BRAILAB_SAPI_SETTINGS_MACHINE: full paths; with either set, the one
+ * that is not set is no file at all), so each test has its own and none reads anybody's settings. */
+static void settings_placed() {
+    if (bls_settings_placed()) return;
+    wchar_t user[MAX_PATH * 2] = L"", machine[MAX_PATH * 2] = L"";
 #ifdef BRAILAB_SAPI_DEV
-    static wchar_t own[256];
-    if (GetEnvironmentVariableW(L"BRAILAB_SAPI_SETTINGS_KEY", own, 256) - 1u < 255u) return own;
+    DWORD u = GetEnvironmentVariableW(L"BRAILAB_SAPI_SETTINGS_USER", user, MAX_PATH * 2);
+    DWORD m = GetEnvironmentVariableW(L"BRAILAB_SAPI_SETTINGS_MACHINE", machine, MAX_PATH * 2);
+    if (u >= MAX_PATH * 2) { user[0] = 0; u = 1; }
+    if (m >= MAX_PATH * 2) { machine[0] = 0; m = 1; }
+    if (u || m) { bls_settings_files(user, machine); return; }
 #endif
-    return SETTINGS_KEY;
+    bls_settings_default(0, SETTINGS_FOLDER, user, MAX_PATH * 2);
+    bls_settings_default(1, SETTINGS_FOLDER, machine, MAX_PATH * 2);
+    bls_settings_files(user, machine);
 }
 /* `Diagnostics`, 0 or 1 as the settings program writes it, read as every setting is (bls_setting). */
 static bool diagnostics_on() {
-    return bls_setting(settings_key(), L"Diagnostics", 1, 0) != 0;
+    settings_placed();
+    return bls_setting(BLS_DIAGNOSTICS, 1, 0) != 0;
 }
 
 /* The tests' controls: BRAILAB_SAPI_TEST_BREAK names one fault put back (the development build only). */
@@ -116,11 +127,18 @@ static bool broken(const char *what) {
 }
 
 /* The settings as they are now (furcsa, the sound, intonation).  Controls: "settings-off", none is read (the engine
- * before it had any); "settings-any", read with no look at a value's type or range; "settings-on", a value that is
- * not there read as 1. */
+ * before it had any); "settings-any", read with no look at a value's kind or range; "settings-on", a value that is
+ * nowhere read as 1; "settings-machine-first", the machine's file asked before the user's; "settings-user-only",
+ * the machine's file never asked; "settings-key-stops", a value that is not one of the list ends the lookup;
+ * "settings-no-wait", a file that is not there while a new one is swapped in is taken as not there. */
 static void options_now(bls_options *o) {
     if(broken("settings-off")){bls_options_defaults(o);return;}
-    bls_options_read(settings_key(),o,broken("settings-any")?BLS_READ_ANY:broken("settings-on")?BLS_READ_ON:BLS_READ);
+    settings_placed();
+    bls_options_read(o,broken("settings-any")?BLS_READ_ANY:broken("settings-on")?BLS_READ_ON
+                       :broken("settings-machine-first")?BLS_READ_MACHINE_FIRST
+                       :broken("settings-user-only")?BLS_READ_USER_ONLY
+                       :broken("settings-key-stops")?BLS_READ_KEY_STOPS
+                       :broken("settings-no-wait")?BLS_READ_NO_WAIT:BLS_READ);
 }
 
 static void logline(const wchar_t *fmt, ...) {
@@ -518,7 +536,7 @@ public:
         try {
             if(!token||!site)return E_UNEXPECTED;
             int snd=sound; DWORD rate=voiceRate;         /* this object's, from SetObjectToken */
-            if(broken("sound-live")){                    /* a control: the sound as the registry has it now */
+            if(broken("sound-live")){                    /* a control: the sound as the files have it now */
                 bls_options o; options_now(&o);
                 snd=takes(g_rows[voice]).bright?o.sound:0; rate=(DWORD)rate_of(voice,snd);
             }

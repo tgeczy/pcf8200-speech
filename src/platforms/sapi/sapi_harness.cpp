@@ -17,6 +17,10 @@
  *       its intonation, furcsa and bright, then the text.  The samples go to <folder>\ref_<k>.pcm and a line to
  *       stdout: "ref <k> ret=<blv_say's> rate=<Hz> bytes=<n>".
  *
+ *   sapi_harness.exe where <folder name>
+ *       Where the two settings files are for an engine whose settings folder has that name (bls_settings_default,
+ *       as the engine asks it): two lines, "user<TAB>path" and "machine<TAB>path".  Nothing is read or made.
+ *
  *   sapi_harness.exe speak <brailab_sapi.dll> <job file> <output folder>
  *       The development DLL loaded from its path, its class factory taken from DllGetClassObject, the engine given a
  *       token (a stand-in holding only the VoiceId, which is all the engine reads), GetOutputFormat asked, and Speak
@@ -29,14 +33,28 @@
  *       The job: one request per line, UTF-8, tab-separated --
  *           voice id, SAPI rate (-10..10), SAPI volume (0..100), BRAILAB_SAPI_TEST_BREAK for this request ("-" for
  *           none), how the site takes writes, its actions, the settings, then one field per fragment.
- *         settings:  - or "<before>;<between>": what is written to the settings key before the engine object is
+ *         settings:  - or "<before>;<between>": what is written to the settings files before the engine object is
  *                    made, and between GetOutputFormat and Speak (the settings program changing something while a
- *                    program speaks).  Each a comma list of Name=N (a DWORD), Name=s:text (a string: a damaged
- *                    value), Name=q:N (a QWORD: another), Name=x (the value taken away), "clear" (the whole key
- *                    taken away), "empty" (the key made, nothing in it) and, before only, "keep": the engine
- *                    object of the line before is kept -- no new object, no SetObjectToken -- and asked its
- *                    format again.  The key is the one BRAILAB_SAPI_SETTINGS_KEY names, under HKEY_CURRENT_USER,
- *                    where the development engine reads; with none named nothing is written and the line fails.
+ *                    program speaks).  Each a comma list of items, for the user's file, or with "m:" before it for
+ *                    the machine's:
+ *                      Name=text   the line "Name = text" -- in place of the first line that names it (any other
+ *                                  such line dropped), else at the end; the text as it comes, so 1, "1", 7, bright
+ *                      -Name       no line names it any more
+ *                      +line       that line added at the end, whatever it is (a repeat, a comment, nonsense)
+ *                      bom         the file begins with a UTF-8 byte order mark
+ *                      empty       the file is there, with nothing in it
+ *                      junk        the file is no text at all: binary, and settings in UTF-16 after it
+ *                      clear       the file is not there
+ *                      swap=MS:Name=text   that line, written as the settings program writes a file: the new file
+ *                                  beside the old one (.tmp), the old one moved away (.old) -- and the new one
+ *                                  moved into its place only MS milliseconds later, from another thread, so that
+ *                                  what the engine does next falls in the moment with no file
+ *                    and, before only, "keep": the engine object of the line before is kept -- no new object, no
+ *                    SetObjectToken -- and asked its format again.  The files are the ones the development engine
+ *                    reads, named by BRAILAB_SAPI_SETTINGS_USER and BRAILAB_SAPI_SETTINGS_MACHINE (full paths);
+ *                    with one not named, an item for it fails the run.  Every write leaves the file with a later
+ *                    time of writing than any write before it (the engine reads a file again when its size or that
+ *                    time has moved, and two writes can fall in one tick of the file system's clock).
  *         writes:    all | max=N (at most N bytes of each Write are taken) | zero=K (each block is refused K times
  *                    first: a Write that takes nothing, Windows 7's full buffer) | unsaid (every block is taken and
  *                    the count is left as the engine set it: System.Speech's site)
@@ -61,6 +79,7 @@
 #include <sperror.h>
 #include <string>
 #include <vector>
+#include <thread>
 #include <cstdio>
 #include <cstdlib>
 #include "bls_native.h"
@@ -256,38 +275,142 @@ public:
     STDMETHODIMP CompleteSkip(long n) { skips.push_back(n); skip_done = true; return S_OK; }
 };
 
-/* One part of a line's settings field, written to the test's own key (BRAILAB_SAPI_SETTINGS_KEY, under
- * HKEY_CURRENT_USER).  False when something was to be written and no key is named, or the registry refused. */
-static bool write_settings(const std::string &part) {
-    wchar_t key[256];
-    bool ok = true;
-    for (const std::string &a : split(part, ',')) {
-        if (a.empty() || a == "keep") continue;
-        if (GetEnvironmentVariableW(L"BRAILAB_SAPI_SETTINGS_KEY", key, 256) - 1u >= 255u) return false;
-        if (a == "clear") { RegDeleteTreeW(HKEY_CURRENT_USER, key); continue; }
-        HKEY h;
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, key, 0, 0, 0, KEY_WRITE, 0, &h, 0) != ERROR_SUCCESS) return false;
-        size_t eq = a.find('=');
-        if (a != "empty" && eq != std::string::npos) {
-            std::wstring name = wide(a.substr(0, eq));
-            std::string v = a.substr(eq + 1);
-            LONG r;
-            if (v == "x") { r = RegDeleteValueW(h, name.c_str()); if (r == ERROR_FILE_NOT_FOUND) r = ERROR_SUCCESS; }
-            else if (!v.compare(0, 2, "s:")) {
-                std::wstring text = wide(v.substr(2));
-                r = RegSetValueExW(h, name.c_str(), 0, REG_SZ, (const BYTE *)text.c_str(), (DWORD)((text.size() + 1) * 2));
-            } else if (!v.compare(0, 2, "q:")) {
-                unsigned long long q = _strtoui64(v.c_str() + 2, 0, 10);
-                r = RegSetValueExW(h, name.c_str(), 0, REG_QWORD, (const BYTE *)&q, sizeof q);
-            } else {
-                DWORD d = (DWORD)strtoul(v.c_str(), 0, 10);
-                r = RegSetValueExW(h, name.c_str(), 0, REG_DWORD, (const BYTE *)&d, sizeof d);
-            }
-            if (r != ERROR_SUCCESS) ok = false;
-        }
-        RegCloseKey(h);
+/* ---- the settings files of a test --------------------------------------------------------------------------- */
+static bool file_bytes(const std::wstring &path, std::string &out) {
+    out.clear();
+    FILE *f = _wfopen(path.c_str(), L"rb");
+    if (!f) return false;
+    char buf[4096]; size_t got;
+    while ((got = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, got);
+    fclose(f);
+    return true;
+}
+
+static ULONGLONG written_at(const std::wstring &path) {
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a)) return 0;
+    return ((ULONGLONG)a.ftLastWriteTime.dwHighDateTime << 32) | a.ftLastWriteTime.dwLowDateTime;
+}
+
+/* The file with these bytes, its folder made, and its time of writing later than that of any write before. */
+static ULONGLONG g_lastWrite;
+static bool put_file(const std::wstring &path, const std::string &bytes) {
+    for (size_t slash = path.find_first_of(L"\\/", 3); slash != std::wstring::npos; slash = path.find_first_of(L"\\/", slash + 1))
+        CreateDirectoryW(path.substr(0, slash).c_str(), 0);          /* every folder above it; one that is there stays */
+    FILE *f = _wfopen(path.c_str(), L"wb");
+    if (!f) return false;
+    if (!bytes.empty()) fwrite(bytes.data(), 1, bytes.size(), f);
+    fclose(f);
+    for (int tries = 0; written_at(path) <= g_lastWrite && tries < 500; tries++) {
+        Sleep(1);
+        HANDLE h = CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+        if (h == INVALID_HANDLE_VALUE) return false;
+        FILETIME now; GetSystemTimeAsFileTime(&now);
+        SetFileTime(h, 0, 0, &now);
+        CloseHandle(h);
     }
-    return ok;
+    g_lastWrite = written_at(path);
+    return true;
+}
+
+/* the name a line gives a value to ("" when it gives none): what stands before its "=", trimmed */
+static std::string line_name(const std::string &line) {
+    size_t a = line.find_first_not_of(" \t\r");
+    if (a == std::string::npos || line[a] == '#') return "";
+    size_t eq = line.find('=', a);
+    if (eq == std::string::npos || eq == a) return "";
+    size_t b = line.find_last_not_of(" \t", eq - 1);
+    return line.substr(a, b - a + 1);
+}
+
+/* A file's lines with one item applied to them: "Name=text", "-Name" or "+line" (sapi_harness.cpp's head). */
+static bool edited(const std::string &all, const std::string &a, std::string &out) {
+    std::vector<std::string> lines;
+    if (!all.empty()) {
+        lines = split(all, '\n');
+        if (lines.back().empty()) lines.pop_back();
+        for (std::string &l : lines) if (!l.empty() && l.back() == '\r') l.pop_back();
+    }
+    if (a[0] == '+') lines.push_back(a.substr(1));
+    else {
+        const size_t eq = a.find('=');
+        const std::string name = a[0] == '-' ? a.substr(1) : a.substr(0, eq);
+        if (a[0] != '-' && eq == std::string::npos) return false;
+        std::vector<std::string> kept;
+        bool placed = a[0] == '-';
+        for (const std::string &l : lines) {
+            if (_stricmp(line_name(l).c_str(), name.c_str())) { kept.push_back(l); continue; }
+            if (!placed) { kept.push_back(name + " = " + a.substr(eq + 1)); placed = true; }
+        }
+        if (!placed) kept.push_back(name + " = " + a.substr(eq + 1));
+        lines.swap(kept);
+    }
+    out.clear();
+    for (const std::string &l : lines) out += l + "\r\n";
+    return true;
+}
+
+/* the swaps still under way ("swap=MS:..."): each ends on its own; all are waited for before the next write */
+static std::vector<std::thread> g_swaps;
+static void swaps_done() {
+    for (std::thread &t : g_swaps) t.join();
+    g_swaps.clear();
+}
+
+/* One part of a line's settings field, written to the test's own files.  False when something was to be written and
+ * the file is not named, or could not be written. */
+static bool write_settings(const std::string &part) {
+    swaps_done();
+    for (const std::string &item : split(part, ',')) {
+        if (item.empty() || item == "keep") continue;
+        const bool machine = !item.compare(0, 2, "m:");
+        const std::string a = machine ? item.substr(2) : item;
+        wchar_t named[MAX_PATH * 2];
+        DWORD n = GetEnvironmentVariableW(machine ? L"BRAILAB_SAPI_SETTINGS_MACHINE" : L"BRAILAB_SAPI_SETTINGS_USER",
+                                          named, MAX_PATH * 2);
+        if (!n || n >= MAX_PATH * 2) return false;
+        const std::wstring path = named;
+        if (a == "clear") { DeleteFileW(path.c_str()); continue; }
+        if (a == "empty") { if (!put_file(path, "")) return false; continue; }
+        if (a == "junk") {
+            std::string junk("\x00\x01\xfe\xff\x80\x81\n", 7);
+            const wchar_t *text = L"Furcsa = 1\r\nSound = 1\r\nIntonation = 0\r\n";
+            junk.append("\xff\xfe", 2);
+            junk.append((const char *)text, wcslen(text) * sizeof(wchar_t));
+            if (!put_file(path, junk)) return false;
+            continue;
+        }
+        std::string all, out;
+        file_bytes(path, all);
+        if (a == "bom") { if (!put_file(path, "\xEF\xBB\xBF" + all)) return false; continue; }
+        if (!a.compare(0, 5, "swap=")) {
+            const size_t colon = a.find(':');
+            if (colon == std::string::npos || !edited(all, a.substr(colon + 1), out)) return false;
+            const DWORD ms = (DWORD)atoi(a.c_str() + 5);
+            const std::wstring tmp = path + L".tmp", old = path + L".old";
+            if (!put_file(tmp, out) || !MoveFileExW(path.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING)) return false;
+            g_swaps.push_back(std::thread([=] {
+                Sleep(ms);
+                MoveFileExW(tmp.c_str(), path.c_str(), 0);
+                DeleteFileW(old.c_str());
+            }));
+            continue;
+        }
+        if (!edited(all, a, out) || !put_file(path, out)) return false;
+    }
+    return true;
+}
+
+/* where the settings files of an engine are by default: nothing is read */
+static int where(wchar_t **argv) {
+    wchar_t path[MAX_PATH * 2];
+    for (int which = 0; which < 2; which++) {
+        if (!bls_settings_default(which, argv[2], path, MAX_PATH * 2)) path[0] = 0;
+        char u[MAX_PATH * 8];
+        WideCharToMultiByte(CP_UTF8, 0, path, -1, u, sizeof u, 0, 0);
+        printf("%s\t%s\n", which ? "machine" : "user", u);
+    }
+    return 0;
 }
 
 static int speak(wchar_t **argv) {
@@ -320,7 +443,7 @@ static int speak(wchar_t **argv) {
         set.resize(2);
         bool keep = false;
         for (const std::string &a : split(set[0], ',')) if (a == "keep") keep = true;
-        if (!write_settings(set[0])) { fputs("the settings could not be written (BRAILAB_SAPI_SETTINGS_KEY?)\n", stderr); return 1; }
+        if (!write_settings(set[0])) { fputs("the settings files could not be written (BRAILAB_SAPI_SETTINGS_USER, _MACHINE?)\n", stderr); return 1; }
         if (!keep || !engine) {
             if (with) with->Release();
             if (engine) engine->Release();
@@ -334,7 +457,7 @@ static int speak(wchar_t **argv) {
         HRESULT hr = made;
         GUID fmt; WAVEFORMATEX *wfx = 0;
         if (SUCCEEDED(hr)) hr = engine->GetOutputFormat(0, 0, &fmt, &wfx);
-        if (!write_settings(set[1])) { fputs("the settings could not be written (BRAILAB_SAPI_SETTINGS_KEY?)\n", stderr); return 1; }
+        if (!write_settings(set[1])) { fputs("the settings files could not be written (BRAILAB_SAPI_SETTINGS_USER, _MACHINE?)\n", stderr); return 1; }
         Site site;
         site.rate = atol(f[1].c_str());
         site.volume = (USHORT)atoi(f[2].c_str());
@@ -399,6 +522,7 @@ static int speak(wchar_t **argv) {
                events.empty() ? "-" : events.c_str(), skips.empty() ? "-" : skips.c_str());
         fflush(stdout);
         if (wfx) CoTaskMemFree(wfx);
+        swaps_done();
         k++;
     }
     if (with) with->Release();
@@ -412,8 +536,10 @@ int wmain(int argc, wchar_t **argv) {
     if (argc >= 4 && !wcscmp(argv[1], L"list")) return table(argc, argv, false);
     if (argc >= 6 && !wcscmp(argv[1], L"say")) return table(argc, argv, true);
     if (argc >= 5 && !wcscmp(argv[1], L"speak")) return speak(argv);
+    if (argc >= 3 && !wcscmp(argv[1], L"where")) return where(argv);
     fputs("sapi_harness.exe list <arch folder> <data folder>\n"
           "sapi_harness.exe say <arch folder> <data folder> <job> <folder>\n"
-          "sapi_harness.exe speak <brailab_sapi.dll> <job> <folder>\n", stderr);
+          "sapi_harness.exe speak <brailab_sapi.dll> <job> <folder>\n"
+          "sapi_harness.exe where <folder name>\n", stderr);
     return 2;
 }

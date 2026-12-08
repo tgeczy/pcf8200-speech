@@ -42,7 +42,7 @@ if (-not $fn) { Write-Output 'FAIL  register.ps1 has no Unregister-Plan'; exit 1
 
 $bad = 0
 $tmp = Join-Path $env:TEMP ("brailab_unreg_" + $PID)
-$parent = 'HKCU:\Software\BraiLab SAPI tests'
+$parent = 'HKCU:\Software\BraiLab test tokens'
 $scratch = "$parent\unreg-$PID"
 function Layout([bool]$wow, [bool]$x64) {
     if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }

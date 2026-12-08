@@ -1,7 +1,9 @@
 ; BraiLab SAPI -- the BraiLab voices as SAPI 5 voices, for any Windows screen reader or program that speaks through
 ; SAPI: the BraiLab PC's own program on an emulated 8086 through a model of its speech chip, the Philips PCF8200,
 ; and the software reconstruction where the stage was built with its plug-in.  Furcsa and the bright sound are
-; settings of the first voice, kept by the settings dialog this installs with a Start menu entry.
+; settings of the first voice, kept by the settings dialog this installs with a Start menu entry, in two files
+; (a user's under {userappdata}\BraiLab SAPI, the machine's under {commonappdata}\BraiLab SAPI): nothing of them is
+; in the registry, and uninstalling leaves both files.
 ;
 ; It carries the engine DLLs, the native voices beside each (talkhun.dll, run inside the program that speaks), the
 ; BraiLab PC's program (data\TALKHUN0.COM: its authors' work, carried unmodified -- licenses\NOTICE.md says what
@@ -61,6 +63,13 @@ Source: "{#StageDir}\brailab_settings_x86.exe"; DestDir: "{app}"; DestName: "bra
 Type: filesandordirs; Name: "{app}\x86"
 Type: filesandordirs; Name: "{app}\x64"
 Type: filesandordirs; Name: "{app}\licenses"
+
+[Dirs]
+; The machine's settings file lives here (bls_native.h): what an account that chose nothing speaks with, the Windows
+; sign-in screen above all.  The settings dialog keeps it current on every save, from a standard account, so every
+; user may write here: modify and not full control -- SYSTEM reads this file, and its permissions are not something
+; a standard account should change.  Kept on uninstall, with what it holds, as a user's own settings file is.
+Name: "{commonappdata}\BraiLab SAPI"; Permissions: users-modify; Flags: uninsneveruninstall
 
 [Icons]
 ; the launcher rather than the batch file: a GUI-subsystem program creates no console, so nothing flashes or

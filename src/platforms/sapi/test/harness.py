@@ -2,23 +2,17 @@
 sapi_harness.exe, and one harness process run on a list of them.
 
 The stage is build.ps1 -Dev's (build\\sapi-dev, with sapi_harness.exe in build\\sapi-tools\\<arch>); nothing is
-registered, and the tests touch nothing outside a temporary folder -- but for the settings, which the engine reads
-from the registry: every harness run is given a key of its own under HKEY_CURRENT_USER (TEST_KEYS; the development
-engine reads the one BRAILAB_SAPI_SETTINGS_KEY names), which is taken away when the run is over.  So no test reads
-or writes anybody's settings, and a test that says nothing about them speaks with none.  MIT.
+registered, and the tests touch nothing outside a temporary folder.  That holds for the settings too: the engine
+reads them from two files, and every harness run is given two of its own in the test's temporary folder (the
+development engine reads the files BRAILAB_SAPI_SETTINGS_USER and BRAILAB_SAPI_SETTINGS_MACHINE name).  So no test
+reads or writes anybody's settings, and a test that says nothing about them speaks with none.  MIT.
 """
 import array
-import contextlib
 import itertools
 import os
 import subprocess
 
 import pytest
-
-try:
-    import winreg
-except ImportError:                            # not Windows: there is no stage either, and every test skips
-    winreg = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))
@@ -29,46 +23,21 @@ PAD_MS = 50               # the silence the engine ends a request with (brailab_
 SLICE_MS = 40             # what it writes between two looks at SAPI's requests
 PC, FURCSA, BRIGHT, TTS = "brailab:pc", "brailab:pc-furcsa", "brailab:pc-bright", "brailab:tts"
 BRIGHT_FURCSA = "brailab:pc-bright-furcsa"
-TEST_KEYS = "Software\\BraiLab SAPI tests"      # under HKEY_CURRENT_USER: a key a run, none left behind
 NO_WINDOW = 0x08000000                         # CREATE_NO_WINDOW: a child with a console of its own shows nothing
 _serial = itertools.count()
 
 
-def _delete_tree(root, key):
-    try:
-        with winreg.OpenKey(root, key, 0, winreg.KEY_READ | winreg.KEY_WRITE) as h:
-            while True:
-                try:
-                    _delete_tree(h, winreg.EnumKey(h, 0))
-                except OSError:
-                    break
-        winreg.DeleteKey(root, key)
-    except FileNotFoundError:
-        pass
+def settings_files(tmp):
+    """(the user's settings file, the machine's) of a run's own, in a new folder under `tmp`: paths, nothing made."""
+    d = os.path.join(str(tmp), "settings-%d" % next(_serial))
+    return os.path.join(d, "user", "BraiLab SAPI", "settings.toml"), os.path.join(d, "machine", "BraiLab SAPI",
+                                                                                  "settings.toml")
 
 
-@contextlib.contextmanager
-def settings_key():
-    """A settings key of this test's own (its path under HKEY_CURRENT_USER), not yet made; taken away after, and
-    TEST_KEYS with it once it holds no other run's."""
-    key = "%s\\%d-%d" % (TEST_KEYS, os.getpid(), next(_serial))
-    try:
-        yield key
-    finally:
-        _delete_tree(winreg.HKEY_CURRENT_USER, key)
-        try:
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, TEST_KEYS)      # only when it is empty
-        except OSError:
-            pass
-
-
-def keys_left():
-    """The test keys still there (none, after a run)."""
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, TEST_KEYS) as h:
-            return [winreg.EnumKey(h, i) for i in range(winreg.QueryInfoKey(h)[0])]
-    except FileNotFoundError:
-        return []
+def settings_env(files, env=None):
+    """The environment in which the development engine and the development stage's dialog use those two files."""
+    return dict(os.environ if env is None else env, BRAILAB_SAPI_SETTINGS_USER=files[0],
+                BRAILAB_SAPI_SETTINGS_MACHINE=files[1])
 
 
 def need_stage():
@@ -117,28 +86,27 @@ def P(ms):
 def req(frags, voice=PC, rate=0, volume=100, writes="all", actions="-", brk="-", settings="-", then="",
         keep=False):
     """One request: the program's rate and volume, how the site takes writes, what it asks for, the fragments.
-    settings: what the settings key is given before the engine object is made, a comma list (sapi_harness.cpp:
-    "Furcsa=1,Sound=2", "Sound=s:1", "Furcsa=x", "clear", "empty"); then: what it is given between GetOutputFormat
-    and Speak; keep: the engine object of the request before is kept, and asked its format again."""
+    settings: what the settings files are given before the engine object is made, a comma list (sapi_harness.cpp:
+    "Furcsa=1,Sound=2" for the user's file, "m:Sound=1" for the machine's, 'Sound="1"', "-Furcsa", "+a line",
+    "clear", "empty", "junk"); then: what they are given between GetOutputFormat and Speak; keep: the engine object
+    of the request before is kept, and asked its format again."""
     before = ",".join(x for x in (settings if settings != "-" else "", "keep" if keep else "") if x)
     field = before + (";" + then if then else "")
     return "\t".join([voice, str(rate), str(volume), brk or "-", writes, actions, field or "-"] + list(frags))
 
 
-def _run(arch, args, lines, tmp, name, prefix, key=None):
+def _run(arch, args, lines, tmp, name, prefix, files=None):
     job = os.path.join(tmp, "job_%s_%s.txt" % (arch, name))
     out = os.path.join(tmp, "%s_%s" % (arch, name))
     os.makedirs(out, exist_ok=True)
     with open(job, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    with contextlib.ExitStack() as stack:
-        # the settings: the caller's key, or one of this run's own that nothing has written to
-        key = key or stack.enter_context(settings_key())
-        # a site that takes nothing, ever, fails a request after two minutes; a control that makes one gets half a
-        # second
-        r = subprocess.run([os.path.join(TOOLS, arch, "sapi_harness.exe")] + args + [job, out],
-                           capture_output=True, text=True, timeout=300, creationflags=NO_WINDOW,
-                           env=dict(os.environ, BRAILAB_SAPI_TEST_DEADLINE_MS="500", BRAILAB_SAPI_SETTINGS_KEY=key))
+    # the settings: the caller's two files, or two of this run's own that nothing has written
+    env = settings_env(files or settings_files(tmp))
+    # a site that takes nothing, ever, fails a request after two minutes; a control that makes one gets half a second
+    r = subprocess.run([os.path.join(TOOLS, arch, "sapi_harness.exe")] + args + [job, out],
+                       capture_output=True, text=True, timeout=300, creationflags=NO_WINDOW,
+                       env=dict(env, BRAILAB_SAPI_TEST_DEADLINE_MS="500"))
     got = []
     for ln in r.stdout.splitlines():
         if not ln.startswith(prefix + " "):
@@ -153,12 +121,12 @@ def _run(arch, args, lines, tmp, name, prefix, key=None):
     return got
 
 
-def speak(arch, lines, tmp, name="speak", key=None, stage=STAGE):
+def speak(arch, lines, tmp, name="speak", files=None, stage=STAGE):
     """One harness process speaking `lines` (req(...)) through the engine DLL, in order: a dict per request --
     hr, rate (the declared one), pcm, writes, calls, first (microseconds to the first Write), ms, events
     [(name, bytes written when it came, its offset)], skips [each CompleteSkip's count].
-    key: the settings key the engine reads (settings_key()); without one, a key of this run's own."""
-    got = _run(arch, ["speak", os.path.join(stage, arch, "brailab_sapi.dll")], lines, str(tmp), name, "case", key)
+    files: the two settings files the engine reads (settings_files()); without them, two of this run's own."""
+    got = _run(arch, ["speak", os.path.join(stage, arch, "brailab_sapi.dll")], lines, str(tmp), name, "case", files)
     out = []
     for f in got:
         events = [] if f["events"] == "-" else [

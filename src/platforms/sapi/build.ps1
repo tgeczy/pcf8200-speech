@@ -10,7 +10,7 @@ param([string]$Stage = "", [switch]$Dev, [string[]]$Plugin = @(),
 # W64DEVKIT_X86 name the two compilers).  This script stops when a talkhun.dll is older than its sources.
 #
 #   build.ps1                              the stage, build\sapi (git-ignored: it carries TALKHUN0.COM)
-#   build.ps1 -Dev                         the development engine instead -- its own COM class and settings key, the
+#   build.ps1 -Dev                         the development engine instead -- its own COM class and settings folder, the
 #                                          tests' hooks -- into build\sapi-dev; it is never installed
 #   build.ps1 [-Dev] -Plugin DIR [DIR...]  with plug-in folders (a folder with a brailab-plugin.conf;
 #                                          tools\plugins.py says what it may name): the library each ships for
@@ -59,10 +59,10 @@ foreach ($arch in "x86","x64") {
   $inc = @("/I$($msvc.FullName)\include", "/I$($sdk.FullName)\um", "/I$($sdk.FullName)\shared", "/I$($sdk.FullName)\ucrt")
   $lib = @("/LIBPATH:$($msvc.FullName)\lib\$arch", "/LIBPATH:$($sdk.Parent.Parent.FullName)\Lib\$($sdk.Name)\um\$arch", "/LIBPATH:$($sdk.Parent.Parent.FullName)\Lib\$($sdk.Name)\ucrt\$arch")
   # /MT: the static CRT, so the DLL needs no VC++ redistributable (dumpbin below)
-  & $cl /nologo /EHsc /O2 /MT /W3 /LD $defs $inc (Join-Path $PSScriptRoot "brailab_sapi.cpp") (Join-Path $PSScriptRoot "bls_native.c") "/Fe$out\brailab_sapi.dll" "/Fo$obj\" /link "/DEF:$PSScriptRoot\brailab_sapi.def" "/IMPLIB:$obj\brailab_sapi.lib" $lib ole32.lib advapi32.lib
+  & $cl /nologo /EHsc /O2 /MT /W3 /LD $defs $inc (Join-Path $PSScriptRoot "brailab_sapi.cpp") (Join-Path $PSScriptRoot "bls_native.c") "/Fe$out\brailab_sapi.dll" "/Fo$obj\" /link "/DEF:$PSScriptRoot\brailab_sapi.def" "/IMPLIB:$obj\brailab_sapi.lib" $lib ole32.lib advapi32.lib shell32.lib
   if ($LASTEXITCODE) { throw "$arch SAPI DLL build failed ($LASTEXITCODE)" }
   # the engine driven as SAPI drives it, and the voice table listed with the engine's loading code (sapi_harness.cpp)
-  & $cl /nologo /EHsc /O2 /MT /W3 $defs $inc (Join-Path $PSScriptRoot "sapi_harness.cpp") (Join-Path $PSScriptRoot "bls_native.c") "/Fe$tools\$arch\sapi_harness.exe" "/Fo$obj\" /link $lib ole32.lib advapi32.lib
+  & $cl /nologo /EHsc /O2 /MT /W3 $defs $inc (Join-Path $PSScriptRoot "sapi_harness.cpp") (Join-Path $PSScriptRoot "bls_native.c") "/Fe$tools\$arch\sapi_harness.exe" "/Fo$obj\" /link $lib ole32.lib advapi32.lib shell32.lib
   if ($LASTEXITCODE) { throw "$arch SAPI harness build failed ($LASTEXITCODE)" }
   # The console-free way into the settings dialog: a GUI-subsystem launcher, so no console flashes and steals focus
   # (settings_launcher.c).  One of each width, so each Windows runs its native PowerShell: the x86 launcher on a
@@ -118,7 +118,8 @@ if ($Plugin) {
 # Static CRT for every native DLL: nothing but the system's own libraries (no VCRUNTIME, MSVCP, UCRT forwarders,
 # libstdc++ or libgcc DLLs).
 $dumpbin = Join-Path $msvc.FullName "bin\Hostx64\x64\dumpbin.exe"
-$allowed = @("KERNEL32.dll", "msvcrt.dll", "ADVAPI32.dll", "ole32.dll", "OLEAUT32.dll", "USER32.dll")
+# (SHELL32: where Windows keeps a user's and the machine's application data, for the two settings files)
+$allowed = @("KERNEL32.dll", "msvcrt.dll", "ADVAPI32.dll", "ole32.dll", "OLEAUT32.dll", "USER32.dll", "SHELL32.dll")
 foreach ($dll in Get-ChildItem -Recurse $Stage -Filter *.dll) {
   $deps = @(& $dumpbin /nologo /dependents $dll.FullName | Where-Object { $_ -match '^\s+\S+\.dll\s*$' } | ForEach-Object { $_.Trim() })
   $bad = @($deps | Where-Object { $allowed -notcontains $_ })
